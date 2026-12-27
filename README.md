@@ -1,17 +1,35 @@
-# Cursed Phone Director (`v2.0`)
+# Cursed Phone Director (`v3.0` — Live Horror FX Suite)
 
 **One loadable OBS Python script. Point it at any folder of videos while OBS is running.**
 
 - **Website & Interactive Preview:** [https://predasus.github.io/cursed-phone-director/](https://predasus.github.io/cursed-phone-director/)
 - **Zero Dependencies · Zero OBS Restart · Zero DLLs:** Runs natively inside OBS Studio's embedded Python 3.11 (`Tools → Scripts`).
-- **Chat-First Overlay:** Keeps your live Twitch chat dominant most of the time (hard rolling duty-cycle ceiling + instant 0ms snap-back when chat moves + chat-reactive phone-screen light sweeps).
-- **5-Pass Cutting-Edge WebGL2 Deferred Graphics Pipeline (Locked 24 FPS, 0% GPU When Idle):**
-  - **Pass 1 (`1/2` res):** Live GPU Horn-Schunck / Lucas-Kanade **Optical Flow** & motion-vector field powering live liquid datamosh advection (`optical_flow_mosh`) & velocity-reactive phosphor trails (`motion_relight_trail`).
-  - **Pass 2 (Full):** **10-Mode Dual-Deck Video Blender** + **Deferred 3D Screen-Space Relighting** (auto-streams `.depth/*_geo.mp4` Normal+Depth sidecars OR computes live GPU Sobel surface normals & depth on any raw video!) + **Fresnel Hard Rim Backlighting** + **SSAO** + **14-Step Screen-Space Volumetric Raymarched God Rays** + **Chat-Reactive Light Sweep**.
-  - **Pass 3–4 (`1/4 → 1/8 → 1/4`):** **Dual Kawase 4-Tap HDR Bloom** + authentic **35mm Kodak Vision3 Red-Orange Film Halation** pyramid.
-  - **Pass 5 (Full):** **Physical Procedural Rain-on-Glass Droplet & Trail Refraction** + frosted condensation + hairline glass cracks + **Narkowicz ACES Filmic Tonemapping** + **8 Restrained Cinema LUT Grades** + organic 35mm film grain.
-- **Upgraded 10-Clip Cinema Starter Pack + True Normal/Depth Sidecars:** All 10 bundled clips (`clips/`) rendered in **Blender 4.5 EEVEE Next** (Raytraced GI, volumetric haze, 85mm shallow DoF, 65-FACS micro-acting, 3-Tier balayage hair cards, Catmull-Clark subdivided hands) paired with RGB Normal+Depth sidecars generated via [`fringe_relight_lab.py`](fringe_relight_lab.py).
-- **Trained v2.0 Neural MLP System Director:** `scikit-learn` 2-layer MLPs trained on **20,000** stream timelines (`94.0%` policy accuracy, `R² = 0.940` across 12 continuous lighting & shader weights) + 20D cosine-similarity novelty ring buffer (**verified `500 / 500` unique episodes** across all `10` blends × `8` LUTs × `6` 3D lighting rigs).
+- **Chat-First Overlay:** Keeps live Twitch chat dominant most of the time (hard rolling duty-cycle ceiling + instant 0ms snap-back when chat moves + chat-reactive phone-screen light sweeps).
+- **5-Pass WebGL2 Live Horror FX Suite (Locked 24 FPS, 0% GPU When Idle):**
+  - **Pass 1 (`1/2` res):** Live GPU Horn-Schunck / Lucas-Kanade **Optical Flow** & motion-vector field powering liquid datamosh advection (`optical_flow_mosh`) & velocity-reactive phosphor trails (`motion_relight_trail`).
+  - **Pass 2 (Full):** **10-Mode Dual-Deck Video Blender** with authentic analog **YIQ luma-sharp / chroma-delayed** horizontal bleed (no rainbow RGB fringing) + **Deferred 3D Screen-Space Relighting** using 6 grounded practical horror rigs (auto-streams `.depth/*_geo.mp4` Normal+Depth sidecars OR computes live GPU Sobel normals/depth on any raw video) + Fresnel hard rim + SSAO + 14-step volumetric raymarched god rays.
+  - **Pass 3–4 (`1/4 → 1/8 → 1/4`):** **Highlight-keyed 35mm Kodak Vision3 red-orange halation** (`smoothstep 0.62–0.96` luminance key — never washes out shadows) + Dual Kawase 4-tap HDR bloom pyramid.
+  - **Pass 5 (Master Film Output):**
+    - **Dehancer Film Pipeline** — true low-frequency **gate weave** (0.4–1.2 px organic film-gate micro-drift + sprocket knock), **silver-halide shadow-weighted grain** (strong in the shadow toe, clean in midtones), highlight-keyed halation.
+    - **True Analog YIQ/VHS Tracking** (Act III–V, subtle) — chroma delay + luma ringing, intermittent bottom-edge 3% **head-switching noise bar**, rare drifting **tape roll band**.
+    - **DaVinci "Shadow Concealment" Grading** — velvet toe crush + **8 grounded film-stock LUT grades** (`sodium_night`, `ir_porch`, `moonlight_steel`, `tungsten_warm`, `dead_crt`, `muted_crimson`, `gta_vice_noir`, `silver_bleach`) with **selective skin-tone preservation** and night-vision mono.
+    - Physical procedural **rain-on-glass droplet refraction**, frosted condensation, hairline glass crack ray, **Narkowicz ACES** filmic tonemapping, anamorphic vignette.
+    - **2-Frame Subliminal Flash Insert** — Deck B high-contrast dark frame hard-replaces the output for exactly 2 rendered frames (~83 ms @ 24 fps).
+- **Horror Editorial Cadence (Act IV–V peaks only):** **12 / 8 fps shutter-drag** step-hold video sampling with subtle 2-frame time-echo ghosting + one **2-frame subliminal flash** per climax. **Uncanny clips** (any filename containing `uncanny`) are strictly gated to Act IV–V and favored there.
+- **Live FX Rack (`/control`):** 16 live sliders (dread, film grain, halation, gate weave, VHS tracking, chroma bleed, shadow crush, skin preserve, 3D relight, god rays, rain, condensation, crack, scanlines, vignette, flow warp) + **LUT / practical rig / blend / shutter overrides** + a manual **Fire 2-Frame Subliminal Flash** trigger. Overrides reach the overlay within 600 ms — no reload, no OBS restart.
+- **Trained v3.0 Neural MLP System Director:** `scikit-learn` 2-layer MLPs trained on **20,000** stream timelines — **94.6% policy accuracy**, **R² = 0.9457 across 16 continuous film / lighting / graphics outputs** + 20D cosine-similarity novelty ring buffer (**verified `500 / 500` unique episodes** across all `10` blends × `8` LUTs × `6` practical rigs).
+- **6 Grounded Practical Lighting Rigs** (replaces neon voids with real sources):
+
+  | Rig | Practical source modelled |
+  | :--- | :--- |
+  | `bedroom_345am` | Cool moonlight edge light + pitch-black crushed corners |
+  | `nightstand_tungsten` | 2700K warm bedroom lamp + velvet tungsten shadows |
+  | `hallway_door_crack` | Narrow vertical warm door-slit shaft cut into a cold shadow side |
+  | `phone_screen_glow` | Cool OLED underlight from below that brightens/flickers when Twitch chat updates |
+  | `dying_ballast` | Stochastic fluorescent voltage dips (organic hum, never strobe) |
+  | `porch_ir_0317` | Security night-vision monochrome + crisp eye specular glint |
+
+- **Bundled 10-Clip Starter Pack + True Normal/Depth Sidecars:** All 10 bundled clips (`clips/`) shipped with RGB Normal+Depth sidecars (`clips/.depth/*_geo.mp4`) generated via [`fringe_relight_lab.py`](fringe_relight_lab.py).
 
 ---
 
@@ -27,7 +45,17 @@
    ```text
    http://127.0.0.1:17865/?transparent=1
    ```
-   *(Open `http://127.0.0.1:17865/control` in any browser for live ML policy telemetry, 3D geometry sidecar status, and manual test triggers.)*
+   *(Open `http://127.0.0.1:17865/control` in any browser for the **Live FX Rack**, live ML policy telemetry, 3D geometry sidecar status, and manual test triggers.)*
+
+---
+
+## Live FX Rack & Control Console (`/control`)
+
+- Every slider starts in **AUTO** — the trained 16D director drives that knob per episode. Drag a slider (or pick an override) to **pin it live**; click its `AUTO` chip to release it.
+- Overrides supported: `lut` (`auto` / 8 grades), `rig` (`auto` / 6 practical rigs), `blend` (`auto` / 10 modes), `shutter` (`auto` / `off` / `12` / `8` fps), `subliminal` (auto flash inserts on/off) + all 16 numeric knobs.
+- Buttons: **Fire 2-Frame Subliminal Flash** (pulses Deck B for exactly 2 frames), **Mute / Enable Auto Flash Inserts**, **Clear All Overrides (Auto)**.
+- API (same origin, JSON): `GET /api/fx` → `{fx, pulse, catalog, numeric_keys}` · `POST /api/fx` with `{ "<key>": 0..1 | null, "lut": "...", "fire_flash": true, "reset": true }`.
+- Lookbook proofs: [`docs/qa/lookbook_v3_rigs.png`](docs/qa/lookbook_v3_rigs.png) (all 6 rigs) · [`docs/qa/lookbook_v3_luts.png`](docs/qa/lookbook_v3_luts.png) (all 8 grades) · [`docs/qa/qa_live_report.json`](docs/qa/qa_live_report.json) (19/19 Chrome checks).
 
 ---
 
@@ -43,6 +71,10 @@ python fringe_relight_lab.py --dir /path/to/your/videos --onnx weights/depth_any
 
 Sidecars are written to `<dir>/.depth/<clip>_geo.mp4` (`R=Nx, G=Ny, B=Depth`, ~120 KB/clip) and automatically detected and streamed in sync by `cursed_phone_director.py`.
 
+### Unlocking "Lightly Cursed" Uncanny Clips
+
+Name any clip with `uncanny` in the filename (e.g. `09_uncanny_345am_doll.mp4`, `10_uncanny_flat_stare.mp4`). The scanner auto-tags it, skips it in **every Act I–III pool**, and favors it during **Act IV–V** peak moments (with optional paired `.depth/<stem>_geo.mp4` sidecar).
+
 ---
 
 ## How the 5-Act Procedural Story Ramps Across Your Stream
@@ -51,23 +83,26 @@ Sidecars are written to `<dir>/.depth/<clip>_geo.mp4` (`R=Nx, G=Ny, B=Depth`, ~1
 | :--- | :---: | :--- | :--- |
 | **Act I** | `03:11` | **Signal Noise** | Chat stays ~90%+ clean; rare soft bleeds behind readable glass, gentle light sweeps & misdelivered texts. |
 | **Act II** | `03:14` | **Watching** | Doorway & peephole double exposures with soft volumetric shafts; notifications begin referencing live chatters. |
-| **Act III** | `03:17` | **Pattern Break** | Live GPU optical-flow blending, silent glass whispers, rain-on-glass refraction, callbacks to Act I clues. |
-| **Act IV** | `03:19` | **Intrusion** | Nocturnal IR & Venetian-blinds crimson rim rigs, 35mm halation glow, subtle hairline cracks, keyword heat. |
-| **Act V** | `03:22` | **The Signal Stays** | Coherent restrained payoff tying earlier viewers and clues together before seeding a fresh procedural Chapter. |
+| **Act III** | `03:17` | **Pattern Break** | Live GPU optical-flow blending, **analog YIQ/VHS tracking begins**, glass condensation whispers, callbacks to Act I clues. |
+| **Act IV** | `03:19` | **Intrusion** | Grounded practical rigs (3:45 AM bedroom, dying ballast, porch IR), **2-frame subliminal flash** + **12/8 fps shutter-drag** peaks, keyword heat. |
+| **Act V** | `03:22` | **The Signal Stays** | Coherent payoff: **uncanny clips unlocked**, Dehancer gate weave, VHS tracking & subliminal peaks before seeding a fresh Chapter. |
 
 ---
 
-## Standalone Mode, Retraining & Tests
+## Standalone Mode, Retraining, Tests & Live Browser QA
 
 ```bash
 # Run outside OBS for previewing:
 python cursed_phone_director.py --dir ./clips --channel aegis_and_pred --port 17865 --demo-chat
 
-# Retrain the v2.0 12D scikit-learn MLP policy:
+# Retrain the v3.0 16D scikit-learn MLP policy (writes director_model.json):
 python train_director_ml.py
 
-# Run automated 500-episode zero-repeat + HTTP Range + geo sidecar tests:
-python -m unittest tests/test_director.py -v
+# Run automated 500-episode zero-repeat + uncanny-gate + Live FX Rack + 206 streaming tests:
+python tests/test_director.py -v
+
+# Live headless-Chrome QA (WebGL2 shaders, geo sidecar, shutter-drag, 2-frame flash, FX rack, screenshots):
+node scripts/qa_live_chrome.mjs --url http://127.0.0.1:17865 --out ./docs/qa
 ```
 
 ---
@@ -76,12 +111,18 @@ python -m unittest tests/test_director.py -v
 
 ```text
 cursed-phone-director/
-├── cursed_phone_director.py          # Single loadable OBS Python script (zero pip deps!)
-├── fringe_relight_lab.py             # Depth Anything V2 ONNX / Fringe CV Normal+Depth sidecar baker
-├── train_director_ml.py              # Offline v2.0 scikit-learn MLP trainer (20,000 scenarios, 12D)
-├── director_model.json               # Trained neural weights (94.0% acc / R² = 0.940)
-├── scripts/render_cinema_clips_eevee.py  # Reproducible Blender 4.5 EEVEE Next 65-FACS cinema renderer
-├── clips/                            # 10 EEVEE Next 24fps clips + .depth/*_geo.mp4 Normal+Depth maps
-├── docs/index.html                   # Interactive GitHub Pages website & live simulator
-└── tests/test_director.py            # 500-episode uniqueness, ML & streaming verification suite
+├── cursed_phone_director.py            # Single loadable OBS Python script (zero pip deps!)
+├── fringe_relight_lab.py               # Depth Anything V2 ONNX / Fringe CV Normal+Depth sidecar baker
+├── train_director_ml.py                # Offline v3.0 scikit-learn MLP trainer (20,000 scenarios, 16D)
+├── director_model.json                 # Trained v3.0 weights (94.6% acc / R² = 0.9457)
+├── scripts/qa_live_chrome.mjs          # Zero-dependency headless-Chrome CDP live QA harness
+├── scripts/render_cinema_clips_eevee.py# Reproducible Blender 4.5 EEVEE Next clip renderer (packed clips)
+├── scripts/build_nikki_cycles_rig.py   # Parked Phase-A Photoreal Cycles Rig builder (no render — v3 live-FX only)
+├── assets/nikki_calibrated.blend       # Parked Phase-A rig (pending hair-groom visual QA)
+├── clips/                              # 10 bundled 24fps clips + .depth/*_geo.mp4 Normal+Depth maps
+├── docs/index.html                     # Interactive GitHub Pages website & live simulator
+├── docs/qa/                            # Live Chrome QA report + screenshots + rig/LUT lookbooks
+└── tests/test_director.py              # 500-episode uniqueness, uncanny gate, FX rack & streaming suite
 ```
+
+> **v3.0 scope note:** per direction ("no render — live and filters only"), the v3.0 release focuses entirely on the live WebGL2 horror FX suite, editorial cadence, ML retrain and Live FX Rack. The photoreal Cycles "Nikki" clip render (Phase A/B of `HANDOFF_PLAN_V3.md`) is parked: `assets/nikki_calibrated.blend` + `scripts/build_nikki_cycles_rig.py` are kept for a future pass once the hair groom passes visual QA (`docs/qa/nikki_lookdev_qa_v1_helmet_bob.png`).

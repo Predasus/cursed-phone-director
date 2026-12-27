@@ -1,0 +1,172 @@
+{
+  "started": "2026-12-27T06:30:32.056Z",
+  "base": "http://127.0.0.1:17865",
+  "checks": {
+    "serverUp": true,
+    "overlayRuntime": true,
+    "webgl2Available": true,
+    "act2EpisodeLive": true,
+    "act2GeoWhenDual": true,
+    "act2FramesRendering": true,
+    "liveFxCatalogLoaded": true,
+    "act2NaturalHumanRig": true,
+    "act5ClimaxLive": true,
+    "act5HasShutterWindow": true,
+    "act5HasSubliminalInsert": true,
+    "act5VhsActive": true,
+    "manualFlashPulseFires2Frames": true,
+    "shutterDragStepHoldsVideo": true,
+    "liveFxOverridesReachOverlay": true,
+    "autoSubliminalFlashFiresAtScheduledT": true,
+    "controlRackRendered": true,
+    "controlStatusPopulated": true,
+    "zeroConsoleErrors": true
+  },
+  "consoleErrors": [],
+  "screenshots": [
+    "qa_live_act2_natural.png",
+    "qa_live_act5_climax_fx.png",
+    "qa_live_act5_auto.png",
+    "qa_control_fx_rack.png"
+  ],
+  "serverVersion": "3.0.0",
+  "browser": "Chrome/159.0.8154.113",
+  "naturalAct2": {
+    "hasOverlay": true,
+    "title": "Cursed Phone Director v3 — Live OBS Overlay",
+    "hasEp": true,
+    "act": 2,
+    "action": "MODERATE_HAUNT",
+    "blend": {
+      "mode": "vignette_portal",
+      "mode_idx": 7,
+      "weight": 0.527,
+      "lut": "sodium_night",
+      "lut_idx": 0,
+      "pacing": "steady"
+    },
+    "rig": "phone_screen_glow",
+    "editing": {
+      "weave": 0.158,
+      "vhs": 0,
+      "shutter": null,
+      "subliminal": null,
+      "uncanny_clip": false
+    },
+    "fx": {
+      "dread": 0.357,
+      "flow_warp": 0.238,
+      "halation": 0.354,
+      "rain": 0.205,
+      "grain": 0.194,
+      "chroma": 0.168,
+      "echo": 0.256,
+      "condensation": 0.279,
+      "scanlines": 0.162,
+      "crack": 0,
+      "vignette": 0.429
+    },
+    "light": {
+      "flicker": 0.05,
+      "mono": 0,
+      "chatlight": 0.88,
+      "slit": 0,
+      "crush": 0.48,
+      "skin": 0.748
+    },
+    "geo": true,
+    "stats": {
+      "frames": 53,
+      "shutterFrames": 0,
+      "flashFrames": 0,
+      "holdFrames": 0,
+      "lastFrameMs": 4299.9,
+      "flashFramesLeft": 0,
+      "lastShutterOn": false,
+      "frameIdx": 53
+    },
+    "liveFx": {
+      "lut": "auto",
+      "rig": "auto",
+      "blend": "auto",
+      "shutter": "auto",
+      "subliminal": true,
+      "dread": null,
+      "grain": null,
+      "halation": null,
+      "weave": null,
+      "vhs": null,
+      "chroma": null,
+      "crush": null,
+      "skin": null,
+      "relight": null,
+      "godrays": null,
+      "rain": null,
+      "condensation": null,
+      "crack": null,
+      "scanlines": null,
+      "vignette": null,
+      "flow_warp": null
+    },
+    "catalog": {
+      "luts": 8,
+      "rigs": 6,
+      "blends": 10
+    },
+    "liveDot": true,
+    "storyCards": 1
+  },
+  "manualFlash": {
+    "before": 0,
+    "after": 2,
+    "delta": 2,
+    "pulse": 1
+  },
+  "shutterStats": {
+    "frames": 174,
+    "shutterFrames": 2,
+    "flashFrames": 2,
+    "holdFrames": 1,
+    "lastFrameMs": 9344,
+    "flashFramesLeft": 0,
+    "lastShutterOn": true,
+    "frameIdx": 1
+  },
+  "liveFxApplied": {
+    "lut": "auto",
+    "rig": "auto",
+    "blend": "auto",
+    "shutter": "auto",
+    "subliminal": false,
+    "dread": null,
+    "grain": 0.34,
+    "halation": 0.5,
+    "weave": 0.6,
+    "vhs": 0.55,
+    "chroma": null,
+    "crush": 0.5,
+    "skin": 0.7,
+    "relight": null,
+    "godrays": null,
+    "rain": null,
+    "condensation": null,
+    "crack": null,
+    "scanlines": null,
+    "vignette": null,
+    "flow_warp": null
+  },
+  "autoFlash": {
+    "scheduledT": 3.5
+  },
+  "control": {
+    "title": "Cursed Phone Director v3 — Live ML Console & Live FX Rack",
+    "rows": 16,
+    "selects": 4,
+    "sliders": 16,
+    "rack": true,
+    "statusKv": 9
+  },
+  "passed": 19,
+  "total": 19,
+  "failed": []
+}

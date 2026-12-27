@@ -119,7 +119,7 @@ LIGHT_RIGS = [
     {"id": "dying_ballast",       "key": [0.86, 0.96, 0.88], "rim": [0.50, 0.62, 0.60], "ray": [0.84, 0.96, 0.90], "orbit": 0.36,
      "flicker": 0.82, "mono": 0.00, "chatlight": 0.00, "slit": 0.00, "crush": 0.50, "skin": 0.56},
     {"id": "porch_ir_0317",       "key": [0.72, 1.00, 0.80], "rim": [0.56, 0.94, 0.68], "ray": [0.70, 0.98, 0.76], "orbit": 0.30,
-     "flicker": 0.08, "mono": 0.84, "chatlight": 0.00, "slit": 0.00, "crush": 0.58, "skin": 0.30},
+     "flicker": 0.08, "mono": 0.78, "chatlight": 0.00, "slit": 0.00, "crush": 0.60, "skin": 0.30},
 ]
 
 # Live FX Rack keys exposed through /api/fx (None = director auto, float 0..1 = forced override).
@@ -1480,13 +1480,19 @@ OVERLAY_HTML = r"""<!DOCTYPE html>
       vec3 Lchat = normalize(vec3(0.5 + 0.35 * sin(uTime * 3.0), 0.22, 0.50) - surfPos);
       float chatSpec = pow(max(dot(N, normalize(Lchat + V)), 0.0), 22.0) * uChatPulse;
 
+      // Practical light shaping: the source pools on the subject (distance falloff * N.L),
+      // the key colour tints the lit side, and the far/shadow side sinks into darkness.
+      float pool = 1.0 - smoothstep(0.16, 0.92, length((vUv - uLightPos) * vec2(1.0, 0.82)));
+      float lightAmt = clamp(diff1 * (0.40 + 0.60 * pool), 0.0, 1.0);
+      vec3 keyTint = mix(vec3(1.0), uKeyCol * 1.14, 0.80);
+
       float ssao = 0.82 + 0.18 * smoothstep(0.08, 0.55, depth);
-      vec3 relit = base * ssao * (0.76 + 0.38 * diff1 * uKeyCol * flick)
+      vec3 relit = base * ssao * (0.46 + 0.72 * lightAmt) * keyTint * flick
                  + uKeyCol * spec1 * (0.14 + 0.36 * uMono) * depth * flick
                  + uRimCol * fresnel * (0.35 + 0.65 * rimSide) * 0.34 * mix(1.0, flick, 0.55)
-                 + vec3(0.52, 0.78, 1.0) * diffU * oledPulse * uChatlight * 0.58
+                 + vec3(0.52, 0.78, 1.0) * diffU * oledPulse * uChatlight * 0.72
                  + vec3(0.68, 0.86, 1.0) * chatSpec * 0.32;
-      vec3 col = mix(base, relit, uRelight * 0.82);
+      vec3 col = mix(base, relit, uRelight * 0.90);
 
       // 14-Step Volumetric Screen-Space Raymarched God Rays (energy-conserving atmospheric shafts!)
       if (uGodrays > 0.03) {
@@ -1749,7 +1755,7 @@ OVERLAY_HTML = r"""<!DOCTYPE html>
 
       // Security night-vision monochrome (porch_ir_0317) — green phosphor luminance
       float gl = dot(graded, vec3(0.299, 0.587, 0.114));
-      vec3 nv = vec3(gl * 0.58, gl * 1.12, gl * 0.70);
+      vec3 nv = vec3(gl * 0.50, gl * 0.97, gl * 0.61);
       graded = mix(graded, nv, uMono);
 
       // DaVinci "shadow concealment": subtractive toe crush + gamma deepens blacks into velvet

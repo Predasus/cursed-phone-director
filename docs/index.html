@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark light">
-<title>Cursed Phone Director — Procedural OBS Python Script &amp; ML Story Engine</title>
-<meta name="description" content="One loadable OBS Python script. Point it at any video folder while OBS is running for a chat-first, ML-directed procedural horror story overlay that never repeats an animation.">
+<title>Cursed Phone Director — Live Horror FX Suite · Procedural OBS Python Script &amp; 16D ML Story Engine</title>
+<meta name="description" content="One loadable OBS Python script. Point it at any video folder while OBS is running for a chat-first, ML-directed procedural horror overlay with a live WebGL2 horror FX suite: Dehancer film pipeline, 6 practical lighting rigs, analog YIQ/VHS tracking, 2-frame subliminal flashes, 12/8 fps shutter-drag and a Live FX Rack.">
 <style>
   :root {
     color-scheme: dark;
@@ -208,6 +208,17 @@
     background: rgba(255, 255, 255, 0.06); color: #d5dbf0; margin-bottom: 0.7rem;
   }
 
+  /* Visual QA lookbooks & live WebGL2 captures */
+  .qa-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; align-items: start; }
+  .qa-figure {
+    margin: 0; background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; overflow: hidden; display: flex; flex-direction: column;
+  }
+  .qa-figure.qa-wide { grid-column: 1 / -1; }
+  .qa-figure img { display: block; width: 100%; height: auto; background: #040508; }
+  .qa-figure figcaption { padding: 0.8rem 1rem 0.95rem; font-size: 0.86rem; color: var(--muted); }
+  .qa-figure figcaption strong { display: block; color: var(--text); font-size: 0.92rem; margin-bottom: 0.25rem; }
+
   /* 5-Act Timeline */
   .acts { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 0.85rem; }
   .act {
@@ -291,6 +302,7 @@
       <a href="#install">Live OBS Install</a>
       <a href="#story">5-Act Ramp</a>
       <a href="#engine">ML &amp; Blending</a>
+      <a href="#qa">Visual QA</a>
       <a class="btn sm primary" href="https://github.com/Predasus/cursed-phone-director">GitHub Repo</a>
     </nav>
   </div>
@@ -299,13 +311,14 @@
 <main id="top" class="wrap">
   <section class="hero" style="border-top:none;">
     <div>
-      <div class="pill">v2.0 · 5-PASS WEBGL2 DEFERRED RELIGHTING · SINGLE OBS PYTHON SCRIPT</div>
+      <div class="pill">v3.0 · LIVE HORROR FX SUITE · DEHANCER FILM · ANALOG YIQ/VHS · 16D ML DIRECTOR</div>
       <h1>Chat stays clean.<br>The silence ramps a story.</h1>
       <p class="hero-lead">
         Drop <strong>one Python file</strong> into a running OBS Studio instance and point it at any folder of videos.
-        A trained neural policy keeps your Twitch chat dominant most of the time, while a 5-pass WebGL2 engine adds
-        <strong>live GPU optical flow, 3D deferred relighting, volumetric god rays, rain-on-glass refraction, and 35mm film halation</strong>
-        so viewers <strong>never see the same two animations twice</strong>.
+        A trained neural policy keeps your Twitch chat dominant most of the time, while a 5-pass WebGL2 horror FX suite adds
+        <strong>Dehancer gate weave &amp; silver-halide grain, 6 grounded practical lighting rigs, true analog YIQ/VHS tracking,
+        2-frame subliminal flash inserts, 12/8 fps shutter-drag, rain-on-glass refraction and 35mm halation</strong>
+        — plus a live <strong>FX Rack</strong> in <code>/control</code> — so viewers <strong>never see the same two animations twice</strong>.
       </p>
       <div class="hero-actions">
         <a class="btn primary" href="https://raw.githubusercontent.com/Predasus/cursed-phone-director/main/cursed_phone_director.py" download>Download cursed_phone_director.py</a>
@@ -314,8 +327,8 @@
       </div>
       <div class="metrics">
         <div class="metric"><strong>500 / 500</strong><span>Verified unique blends</span></div>
-        <div class="metric"><strong>94.0% / 0.94</strong><span>ML v2 acc &amp; 12D R&sup2;</span></div>
-        <div class="metric"><strong>5-Pass GL2</strong><span>0% GPU when chat holds</span></div>
+        <div class="metric"><strong>94.6% / 0.946</strong><span>ML v3 acc &amp; 16D R&sup2;</span></div>
+        <div class="metric"><strong>Live FX Rack</strong><span>16 live knobs · 0% GPU idle</span></div>
       </div>
     </div>
 
@@ -424,73 +437,149 @@
       <article class="act reveal">
         <div class="act-clock">03:17 · 40–65%</div>
         <h3>Act III · Pattern Break</h3>
-        <p>Luma-ghost video blending, non-linear slow-mo holds, glass condensation whispers, callbacks to Act I.</p>
+        <p>Luma-ghost video blending, <strong>analog YIQ/VHS tracking begins</strong>, glass condensation whispers, callbacks to Act I.</p>
         <div class="act-bar"><i style="width:60%"></i></div>
       </article>
       <article class="act reveal">
         <div class="act-clock">03:19 · 65–85%</div>
         <h3>Act IV · Intrusion</h3>
-        <p>Nocturnal IR &amp; fog composites, temporal FBO echoes, hairline glass fractures, keyword reactions.</p>
+        <p>Grounded practical rigs (3:45 AM bedroom, dying ballast, porch IR), <strong>2-frame subliminal flashes</strong> + <strong>12/8 fps shutter-drag</strong> peaks, keyword reactions.</p>
         <div class="act-bar"><i style="width:80%"></i></div>
       </article>
       <article class="act reveal">
         <div class="act-clock">03:22 · 85–100%</div>
         <h3>Act V · Signal Stays</h3>
-        <p>Restrained narrative payoff tying earlier viewers and clues together before seeding a fresh chapter.</p>
+        <p>Coherent payoff tying viewers &amp; clues together: <strong>uncanny clips unlocked</strong>, Dehancer gate weave, VHS tracking &amp; subliminal peaks before seeding a fresh chapter.</p>
         <div class="act-bar"><i style="width:100%"></i></div>
       </article>
     </div>
   </section>
 
   <section id="engine">
-    <div class="sec-eyebrow">v2.0 FRINGE GRAPHICS &amp; ZERO-REPEAT ENGINE</div>
-    <h2>5-Pass WebGL2 Relighting, Optical Flow &amp; Trained ML Director</h2>
+    <div class="sec-eyebrow">v3.0 LIVE HORROR FX SUITE &amp; ZERO-REPEAT ENGINE</div>
+    <h2>Dehancer Film · DaVinci Shadow Grade · Analog YIQ/VHS · Horror Editorial Cadence</h2>
     <p class="sec-sub">
       Runs straight inside OBS with zero pip installs — automatically pairing precomputed RGB Normal+Depth geometry
       sidecars (via <code>fringe_relight_lab.py</code> / Depth Anything V2 ONNX) or falling back seamlessly to real-time GPU
-      screen-space normal reconstruction on any raw video folder.
+      screen-space normal reconstruction on any raw video folder. Every knob is live-overridable from the
+      <strong>Live FX Rack</strong> at <code>http://127.0.0.1:17865/control</code>.
     </p>
 
     <div class="cards">
       <article class="card reveal">
-        <span class="card-tag">PASS 1 · LIVE GPU OPTICAL FLOW</span>
-        <h3>Real-Time Motion Advection</h3>
+        <span class="card-tag">PASS 5 · DEHANCER FILM PIPELINE</span>
+        <h3>Gate Weave, Silver-Halide Grain &amp; Halation</h3>
         <p>
-          Half-res Horn-Schunck / Lucas-Kanade optical flow computes dense per-frame velocity vectors right on the GPU,
-          powering <code>optical_flow_mosh</code> liquid datamosh transitions and motion-reactive phosphor trails.
+          True low-frequency film-gate micro-drift (0.4–1.2 px + sprocket knock), luminance-weighted silver-halide grain
+          (strong in the shadow toe, clean in midtones), and highlight-keyed 35mm red-orange halation
+          (<code>smoothstep 0.62–0.96</code> — never washes out shadows).
         </p>
       </article>
       <article class="card reveal">
-        <span class="card-tag">PASS 2 · 3D DEFERRED RELIGHTING</span>
-        <h3>Volumetric God Rays &amp; Rim Lights</h3>
+        <span class="card-tag">PASS 2 · DAVINCI SHADOW CONCEALMENT</span>
+        <h3>6 Grounded Practical Lighting Rigs</h3>
         <p>
-          Reconstructs 3D surface normals &amp; depth (from <code>.depth/*_geo.mp4</code> sidecars or live GPU Sobel passes)
-          to cast orbiting key lights, grazing Fresnel hard rims, 14-step raymarched volumetric shafts, and chat-reactive glints.
+          <code>bedroom_345am</code> · <code>nightstand_tungsten</code> · <code>hallway_door_crack</code> ·
+          <code>phone_screen_glow</code> (OLED underlight brightens on chat) · <code>dying_ballast</code>
+          (stochastic voltage dips) · <code>porch_ir_0317</code> (night-vision mono + eye specular glint) — with
+          selective skin-tone preservation and velvet toe crush.
+        </p>
+      </article>
+      <article class="card reveal">
+        <span class="card-tag">PASS 2a + 5 · TRUE ANALOG YIQ / VHS</span>
+        <h3>Chroma Delay &amp; Head-Switching Noise</h3>
+        <p>
+          Luma stays razor-sharp with analog ringing while chroma is horizontally delayed — zero rainbow RGB fringing.
+          Act III–V adds an intermittent bottom-edge 3% head-switching noise bar and a rare drifting tape roll band.
+        </p>
+      </article>
+      <article class="card reveal">
+        <span class="card-tag">EDITORIAL CADENCE · ACT IV–V PEAKS</span>
+        <h3>Subliminal Flashes &amp; Shutter-Drag Drop</h3>
+        <p>
+          One <strong>2-frame subliminal flash insert</strong> per climax (Deck B high-contrast dark frame, ~83 ms @ 24 fps) and a
+          <strong>12 / 8 fps shutter-drag</strong> step-hold window with subtle time-echo ghosting. Uncanny clips
+          (<code>*uncanny*</code>) are strictly gated to Act IV–V.
+        </p>
+      </article>
+      <article class="card reveal">
+        <span class="card-tag">PASS 1–2 · OPTICAL FLOW + 3D RELIGHTING</span>
+        <h3>Motion Advection &amp; Volumetric God Rays</h3>
+        <p>
+          Half-res GPU Horn-Schunck / Lucas-Kanade optical flow drives liquid datamosh and phosphor trails; an orbiting
+          practical key light pools across 3D normals &amp; depth with Fresnel hard rims, SSAO and 14-step raymarched shafts.
         </p>
       </article>
       <article class="card reveal">
         <span class="card-tag">PASS 3–5 · OPTICS &amp; FILMIC ACES</span>
-        <h3>Rain Refraction &amp; 35mm Halation</h3>
+        <h3>Rain Refraction, 8 Grounded Grades &amp; ACES</h3>
         <p>
-          Quarter-res Dual Kawase 4-tap HDR bloom with Kodak Vision3 red-orange film halation, dual-layer physical
-          rain-on-glass droplet refraction, Narkowicz ACES filmic tonemapping, and 8 cinema LUT grades.
+          Dual Kawase 4-tap HDR bloom, dual-layer physical rain-on-glass droplet refraction, frosted condensation, hairline
+          crack ray, Narkowicz ACES tonemapping and 8 grounded film-stock LUTs from <code>sodium_night</code> to <code>silver_bleach</code>.
         </p>
       </article>
       <article class="card reveal">
-        <span class="card-tag">TRAINED v2 MLP · 20,000 SCENARIOS</span>
-        <h3>12D Neural Director + 20D Novelty</h3>
+        <span class="card-tag">TRAINED v3 MLP · 20,000 SCENARIOS</span>
+        <h3>16D Neural Director + 20D Novelty</h3>
         <p>
-          Two <code>scikit-learn</code> MLPs (<code>94.0%</code> policy accuracy, <code>R&sup2; = 0.940</code>) drive 10 GPU blends,
-          8 LUTs &amp; 6 lighting rigs against a 128-episode cosine novelty guard — verified <strong>500 / 500 unique</strong> at 0% idle GPU.
+          Two <code>scikit-learn</code> MLPs (<code>94.6%</code> policy accuracy, <code>R&sup2; = 0.9457</code>) drive 16 continuous
+          film / lighting / graphics outputs across 10 GPU blends, 8 LUTs &amp; 6 practical rigs against a 128-episode cosine
+          novelty guard — verified <strong>500 / 500 unique</strong> at 0% idle GPU.
         </p>
       </article>
+      <article class="card reveal">
+        <span class="card-tag">LIVE FX RACK · /control</span>
+        <h3>Every Knob, Live Over 600 ms</h3>
+        <p>
+          16 live sliders (dread, grain, halation, weave, VHS, chroma, crush, skin, relight, god rays, rain, condensation,
+          crack, scanlines, vignette, flow warp) + LUT / rig / blend / shutter overrides + a manual
+          <strong>Fire 2-Frame Subliminal Flash</strong> trigger. AUTO = the director drives it; drag to pin it live.
+        </p>
+      </article>
+    </div>
+  </section>
+
+  <section id="qa">
+    <div class="sec-eyebrow">VISUAL QA · LIVE CHROME CAPTURES &amp; LOOKBOOKS</div>
+    <h2>Verified Live in WebGL2 — 19 / 19 Checks, Zero Console Errors</h2>
+    <p class="sec-sub">
+      Every v3.0 pass is driven end-to-end in headless Chrome by <code>scripts/qa_live_chrome.mjs</code>
+      (<a href="qa/qa_live_report.json"><code>docs/qa/qa_live_report.json</code></a>): shader compilation, Normal+Depth sidecar
+      streaming, shutter-drag step-hold, the 2-frame subliminal flash (manual + auto-scheduled), live <code>/api/fx</code>
+      overrides reaching the overlay, and the <code>/control</code> Live FX Rack.
+    </p>
+    <div class="qa-grid">
+      <figure class="qa-figure qa-wide">
+        <img src="qa/lookbook_v3_rigs.png" alt="Six-panel lookbook of the v3.0 practical lighting rigs rendered through the live WebGL2 pipeline" loading="lazy">
+        <figcaption><strong>6 Grounded Practical Lighting Rigs</strong> bedroom_345am · nightstand_tungsten · hallway_door_crack · phone_screen_glow · dying_ballast · porch_ir_0317 — captured straight from the live overlay shaders.</figcaption>
+      </figure>
+      <figure class="qa-figure qa-wide">
+        <img src="qa/lookbook_v3_luts.png" alt="Eight-panel lookbook of the v3.0 grounded film-stock LUT grades" loading="lazy">
+        <figcaption><strong>8 Grounded Film-Stock LUTs</strong> sodium_night · ir_porch · moonlight_steel · tungsten_warm · dead_crt · muted_crimson · gta_vice_noir · silver_bleach.</figcaption>
+      </figure>
+      <figure class="qa-figure">
+        <img src="qa/qa_live_act2_natural.png" alt="Live overlay at Act II in natural MODERATE_HAUNT mode with the phone_screen_glow rig" loading="lazy">
+        <figcaption><strong>Act II · Natural Haunt</strong> MODERATE_HAUNT, phone_screen_glow OLED underlight, Normal+Depth relight active, story card live.</figcaption>
+      </figure>
+      <figure class="qa-figure">
+        <img src="qa/qa_live_act5_auto.png" alt="Live overlay at Act V STORY_CLIMAX on auto with shutter-drag and subliminal flash armed" loading="lazy">
+        <figcaption><strong>Act V · STORY_CLIMAX (auto)</strong> Shutter-drag step-hold armed, 2-frame subliminal insert scheduled, VHS head-switch + tracking active.</figcaption>
+      </figure>
+      <figure class="qa-figure">
+        <img src="qa/qa_live_act5_climax_fx.png" alt="Live overlay at Act V with Live FX Rack overrides pinned through the API" loading="lazy">
+        <figcaption><strong>Act V · Live FX Rack Pinned</strong> Overrides pushed through <code>/api/fx</code> (grain 0.34 · halation 0.50 · weave 0.60 · VHS 0.55 · crush 0.50 · skin 0.70) picked up by the overlay within 600 ms.</figcaption>
+      </figure>
+      <figure class="qa-figure">
+        <img src="qa/qa_control_fx_rack.png" alt="The /control console showing the Live FX Rack with sixteen sliders and four override selects" loading="lazy">
+        <figcaption><strong>/control · Live FX Rack</strong> 16 sliders + 4 enum overrides + Fire 2-Frame Subliminal Flash, showing live AUTO values from the director.</figcaption>
+      </figure>
     </div>
   </section>
 </main>
 
 <footer class="wrap">
   <span>Cursed Phone Director · MIT License · Built by <a href="https://github.com/Predasus">Predasus</a></span>
-  <span><a href="https://github.com/Predasus/cursed-phone-director">Source Code</a> · <a href="https://github.com/Predasus/cursed-phone-director/blob/main/train_director_ml.py">ML Trainer</a></span>
+  <span><a href="https://github.com/Predasus/cursed-phone-director">Source Code</a> · <a href="https://github.com/Predasus/cursed-phone-director/blob/main/train_director_ml.py">ML Trainer</a> · <a href="qa/qa_live_report.json">v3.0 QA Report</a></span>
 </footer>
 
 <script>
@@ -561,9 +650,9 @@
   const ACTS = [
     { act:1, clock:"03:11", code:"ACT I · SIGNAL NOISE", sender:"NO CALLER ID", line:"hey — did you leave the porch light on?" },
     { act:2, clock:"03:14", code:"ACT II · WATCHING", sender:"FRONT DOOR", line:"nightowl_99 saw it first. check behind the glass." },
-    { act:3, clock:"03:17", code:"ACT III · PATTERN BREAK", sender:"03:17 · ARCHIVE", line:"remember that 03:11 porch alert? it never closed." },
-    { act:4, clock:"03:19", code:"ACT IV · INTRUSION", sender:"PORCH IR · 03:17", line:"person standing still — 14 minutes. staring at the lens." },
-    { act:5, clock:"03:22", code:"ACT V · SIGNAL STAYS", sender:"INSIDE DISPLAY", line:"as long as someone keeps typing in chat, it stays behind the glass." },
+    { act:3, clock:"03:17", code:"ACT III · PATTERN BREAK", sender:"03:17 · ARCHIVE", line:"remember that 03:11 porch alert? it never closed. — VHS tracking online" },
+    { act:4, clock:"03:19", code:"ACT IV · INTRUSION", sender:"PORCH IR · 03:17", line:"person standing still — 14 minutes. staring at the lens. — 12 fps shutter-drag + 2-frame flash" },
+    { act:5, clock:"03:22", code:"ACT V · THE SIGNAL STAYS", sender:"INSIDE DISPLAY", line:"as long as someone keeps typing in chat, it stays behind the glass. — uncanny clips unlocked" },
   ];
   const CLIPS = [
     "01_bedroom_doorway.mp4","02_peephole_hallway.mp4","03_porch_ir_0317.mp4",
@@ -571,12 +660,12 @@
     "07_venetian_blinds_shush.mp4","08_hereditary_corner_shadow.mp4","09_rainy_grief_quiver.mp4","10_interrogation_cone_signal.mp4"
   ];
   const BLENDS = ["luma_ghost","double_exposure","screen_haunt","multiply_shadow","crt_interlace","noise_dissolve","temporal_echo","vignette_portal","optical_flow_mosh","motion_relight_trail"];
-  const RIGS = ["door_crack_shaft","phone_screen_sweep","overhead_interrogation","blinds_crimson_rim","porch_ir_flood","leonida_dual_rim"];
+  const RIGS = ["bedroom_345am","nightstand_tungsten","hallway_door_crack","phone_screen_glow","dying_ballast","porch_ir_0317"];
   const LUTS = [
     { name:"sodium_night", hue:34, sat:42 },
     { name:"ir_porch", hue:132, sat:36 },
-    { name:"cold_cyan", hue:196, sat:40 },
-    { name:"bruised_amber", hue:28, sat:38 },
+    { name:"moonlight_steel", hue:212, sat:32 },
+    { name:"tungsten_warm", hue:32, sat:38 },
     { name:"dead_crt", hue:210, sat:18 },
     { name:"muted_crimson", hue:352, sat:38 },
     { name:"gta_vice_noir", hue:186, sat:44 },
@@ -654,8 +743,11 @@
     if (!isBleed || a.act >= 2) simStory.classList.add("show");
     else simStory.classList.remove("show");
 
+    const weave = (0.10 + a.act * 0.07).toFixed(2);
+    const vhs = a.act >= 3 ? (0.06 + 0.08 * a.act).toFixed(2) : "0.00";
+    const edit = a.act >= 4 ? " · shutter-drag 12fps + 2-frame flash" : "";
     simRecipe.textContent =
-      `Ep #${epNum} [${sig}] · ${cA} + ${cB} · blend=${blend} · rig=${rig} · lut=${lut.name} · @${startA}s (${rateA}x) · dread=${dread}`;
+      `Ep #${epNum} [${sig}] · ${cA} + ${cB} · blend=${blend} · rig=${rig} · lut=${lut.name} · @${startA}s (${rateA}x) · dread=${dread} · weave=${weave} · vhs=${vhs}${edit}`;
   }
 
   const previewImg = new Image();

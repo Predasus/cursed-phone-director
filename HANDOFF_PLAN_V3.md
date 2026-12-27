@@ -1,9 +1,55 @@
 # Handoff Plan v3.0 — Cursed Phone Director (Photoreal Nikki Pivot + Horror VFX Suite)
 
 **Last Updated:** 2026-12-27  
-**Repository:** `C:\Users\chris\.gemini\antigravity\scratch\cursed-phone-director` (`https://github.com/Predasus/cursed-phone-director`)  
+**Repository:** `https://github.com/Predasus/cursed-phone-director`  
+**New Working Copy (takeover home):** `C:\Users\chris\Desktop\GTAVI Phone Replacer\`  
 **Live Website:** `https://predasus.github.io/cursed-phone-director/` (GitHub Pages serving `/docs` on `main`)  
 **Desktop Mirror (Standing Rule):** `C:\Users\chris\Desktop\GTAVIPhoneTracker\` (always sync final script, tools, README, and clean `clips/` + `clips/.depth/` here upon completion)
+
+---
+
+## 0. TAKEOVER STATUS — Live-FX v3.0 SHIPPED (supersedes Phases A–D below)
+
+The session was cut off right after the user directive **"no render. live and filters only"**. The takeover completed the
+remaining plan as a pure live-FX release (no new clip renders):
+
+| Phase | Final status |
+| :--- | :--- |
+| **A — Photoreal Cycles Nikki rig** | **PARKED** (not deleted). `scripts/build_nikki_cycles_rig.py` produced `assets/nikki_calibrated.blend` and a 4-panel QA sheet (`docs/qa/nikki_lookdev_qa_v1_helmet_bob.png`): eyes/skin read well, but the procedural hair groom still behaves like a helmet bob with a bare crown part — it needs a proper hair-groom pass before it could pass the QA gate. Kept for a future render phase. |
+| **B — Render 10 Cycles clips** | **CANCELLED** per "no render. live and filters only". The bundled 10-clip pack + `.depth/*_geo.mp4` sidecars remain as the live media. |
+| **C — Live Horror FX Suite** | **DONE + expanded.** See the v3.0 changelog below. |
+| **D — QA, retrain, docs, GitHub, Desktop** | **DONE.** 7/7 unit tests, 19/19 live headless-Chrome checks (`docs/qa/qa_live_report.json`), v3.0 ML retrain (94.6% / R² 0.9457), docs + README updated, committed & pushed, Desktop mirror synced. |
+
+### v3.0 Live-FX changelog (what actually shipped)
+
+1. **Dehancer Film Pipeline (Pass 5 master):** true low-frequency gate weave (0.4–1.2 px + sprocket knock),
+   silver-halide **shadow-weighted** organic grain (strong in the toe, clean mids), highlight-keyed 35mm red-orange
+   halation re-keyed to `smoothstep(0.62, 0.96, lum)`.
+2. **DaVinci Shadow Concealment + 6 grounded practical lighting rigs (Pass 2b):** `bedroom_345am`,
+   `nightstand_tungsten`, `hallway_door_crack` (vertical warm slit), `phone_screen_glow` (chat-reactive OLED underlight),
+   `dying_ballast` (stochastic voltage dips — Sapphire S_Flicker style, never strobe), `porch_ir_0317` (IR night-vision
+   monochrome + eye specular glint). New practical light shaping (distance pool × N·L × key tint × flicker), selective
+   **skin-tone preservation** + velvet **shadow crush**, and 8 re-grounded film-stock LUTs (`moonlight_steel`,
+   `tungsten_warm` replace the old neon tints).
+3. **True Analog YIQ/VHS Tracking:** Pass 2a replaced the RGB rainbow channel-split with a luma-sharp / chroma-delayed
+   YIQ bleed; Act III–V master adds chroma delay + luma ring, a bottom-edge 3% **head-switching noise bar** and a rare
+   drifting **tape roll band**.
+4. **Horror Editorial Cadence:** Act IV–V peaks get one **2-frame subliminal flash insert** (Deck B high-contrast dark
+   frame, ~83 ms @ 24 fps) and a **12 / 8 fps shutter-drag** step-hold window with time-echo ghosting. Uncanny clips
+   (any filename containing `uncanny`) are auto-tagged and **strictly gated to Act IV–V** (and favored there).
+5. **Live FX Rack in `/control`:** 16 live sliders + LUT / rig / blend / shutter overrides + manual 2-frame flash pulse
+   + mute/enable auto inserts + clear-all; backed by `GET/POST /api/fx` (server-clamped, 600 ms overlay poll).
+6. **Retrained v3.0 MLP:** policy classifier 12→28→18→4 and regressor 12→28→18→**16** (adds `weave_strength`,
+   `vhs_tracking`, `shadow_crush`, `skin_preserve`): **94.60%** validation accuracy, **R² = 0.9457** across 16 outputs;
+   fresh weights embedded in `cursed_phone_director.py` (`EMBEDDED_ML_MODEL`, v3.0.0).
+7. **QA & Docs:** `tests/test_director.py` expanded to 7 suites (500/500 unique, uncanny gate, climax cadence,
+   `/api/fx` contract, 206 streaming); `scripts/qa_live_chrome.mjs` zero-dep CDP harness (19/19 checks, 0 console errors)
+   with screenshots + rig/LUT lookbooks in `docs/qa/`; refreshed `docs/preview_blend.png` (Act II natural `phone_screen_glow` capture);
+   README + `docs/index.html` v3.0 (with a Visual QA gallery linking the lookbooks, live captures and QA report).
+   **Final post-polish verification:** 7/7 unit tests, 19/19 live Chrome checks, 0 console errors (server v3.0.0, Chrome 159).
+
+> **Still open (optional future work):** proper hair-groom rebuild for the parked Nikki Cycles rig → 4-panel QA gate →
+> render the 10 photoreal clips if the user ever wants rendered clips again. Nothing else from the original plan remains.
 
 ---
 
