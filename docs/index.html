@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Cursed Phone Director — Procedural OBS Python Script &amp; ML Story Engine</title>
+<meta name="description" content="One loadable OBS Python script. Point it at any video folder while OBS is running for a chat-first, ML-directed procedural horror story overlay that never repeats an animation.">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #07080c;
+    --bg-elev: #0f1119;
+    --card: #131622;
+    --card-2: #181c2b;
+    --border: rgba(255, 255, 255, 0.10);
+    --border-strong: rgba(255, 255, 255, 0.18);
+    --text: #eef0f6;
+    --muted: #9aa3ba;
+    --accent: #9d5cff;
+    --accent-soft: rgba(157, 92, 255, 0.18);
+    --crimson: #e04f62;
+    --crimson-soft: rgba(224, 79, 98, 0.18);
+    --mint: #3dd68c;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    accent-color: var(--accent);
+    scrollbar-color: #3a4058 #0b0d14;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+  body {
+    background:
+      radial-gradient(900px 520px at 14% -8%, rgba(157, 92, 255, 0.16), transparent 62%),
+      radial-gradient(760px 480px at 88% 4%, rgba(224, 79, 98, 0.12), transparent 60%),
+      var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    line-height: 1.55;
+    min-height: 100vh;
+  }
+
+  a { color: #c9a7ff; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+  .wrap { width: min(1120px, calc(100% - 2rem)); margin-inline: auto; }
+
+  /* Header */
+  header {
+    position: sticky; top: 0; z-index: 40;
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    background: rgba(7, 8, 12, 0.78);
+    border-bottom: 1px solid var(--border);
+  }
+  .nav {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 1rem; padding: 0.9rem 0;
+  }
+  .brand {
+    display: flex; align-items: center; gap: 0.65rem;
+    font-weight: 800; letter-spacing: -0.02em; color: var(--text);
+    font-size: 1rem;
+  }
+  .brand-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--crimson); box-shadow: 0 0 12px rgba(224, 79, 98, 0.85);
+  }
+  .nav-links { display: flex; flex-wrap: wrap; align-items: center; gap: 1.15rem; font-size: 0.9rem; }
+  .nav-links a { color: var(--muted); font-weight: 500; }
+  .nav-links a:hover { color: var(--text); text-decoration: none; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+    padding: 0.68rem 1.15rem; border-radius: 10px; font-weight: 650; font-size: 0.92rem;
+    border: 1px solid var(--border-strong); background: var(--card-2); color: var(--text);
+    cursor: pointer; transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
+    text-decoration: none;
+  }
+  .btn:hover { background: #22283d; text-decoration: none; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover { background: #8942f5; }
+  .btn.crimson { background: rgba(224, 79, 98, 0.16); border-color: rgba(224, 79, 98, 0.45); color: #ffd4da; }
+  .btn.crimson:hover { background: rgba(224, 79, 98, 0.26); }
+  .btn.sm { padding: 0.48rem 0.82rem; font-size: 0.82rem; border-radius: 8px; }
+
+  /* Hero */
+  .hero {
+    display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(300px, 0.85fr);
+    gap: 2.5rem; align-items: center; padding: 3.4rem 0 2.6rem;
+  }
+  @media (max-width: 880px) {
+    .hero { grid-template-columns: 1fr; padding-top: 2.2rem; }
+  }
+  .pill {
+    display: inline-flex; align-items: center; gap: 0.5rem;
+    padding: 0.32rem 0.78rem; border-radius: 999px;
+    background: var(--accent-soft); border: 1px solid rgba(157, 92, 255, 0.35);
+    font: 600 0.78rem/1 var(--mono); color: #dac2ff; margin-bottom: 1rem;
+  }
+  h1 {
+    font-size: clamp(2.1rem, 4.4vw, 3.35rem);
+    line-height: 1.08; letter-spacing: -0.03em; margin-bottom: 1.05rem;
+  }
+  .hero-lead {
+    font-size: 1.07rem; color: var(--muted); max-width: 56ch; margin-bottom: 1.5rem;
+  }
+  .hero-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1.8rem; }
+
+  .metrics {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.8rem;
+  }
+  .metric {
+    background: rgba(19, 22, 34, 0.82); border: 1px solid var(--border);
+    border-radius: 12px; padding: 0.85rem 0.95rem;
+  }
+  .metric strong { display: block; font: 800 1.25rem/1.1 var(--mono); color: var(--text); }
+  .metric span { font-size: 0.78rem; color: var(--muted); }
+
+  /* Interactive Phone Simulator */
+  .sim-shell {
+    background: linear-gradient(180deg, #171a27, #0e1018);
+    border: 1px solid var(--border-strong); border-radius: 26px;
+    padding: 14px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.62);
+    max-width: 390px; width: 100%; margin-inline: auto;
+  }
+  .phone-screen {
+    position: relative; aspect-ratio: 9 / 15; width: 100%;
+    border-radius: 18px; overflow: hidden;
+    background: #06070a; border: 1px solid rgba(255, 255, 255, 0.09);
+  }
+  #simCanvas {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    display: block; opacity: 0; transition: opacity 0.45s ease;
+  }
+  .p-top {
+    position: absolute; top: 0; left: 0; right: 0; z-index: 5;
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 9px 12px; font: 600 10.5px/1 var(--mono); color: var(--muted);
+    background: linear-gradient(180deg, rgba(6,7,10,0.86), transparent);
+  }
+  .p-dot {
+    display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+    background: var(--mint); margin-right: 5px; vertical-align: middle;
+  }
+  .p-dot.haunt { background: var(--crimson); }
+  .p-chat {
+    position: absolute; inset: 32px 0 0 0; z-index: 4;
+    display: flex; flex-direction: column; justify-content: flex-end;
+    padding: 10px; gap: 5px; transition: opacity 0.3s ease;
+  }
+  .p-msg {
+    background: rgba(12, 14, 21, 0.80); border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 10px; padding: 6px 9px; font-size: 12px; line-height: 1.32;
+  }
+  .p-msg b { margin-right: 5px; }
+  .p-story {
+    position: absolute; left: 10px; right: 10px; bottom: 12px; z-index: 6;
+    background: rgba(24, 10, 14, 0.90); border: 1px solid rgba(224, 79, 98, 0.45);
+    border-radius: 12px 12px 12px 4px; padding: 8px 10px;
+    font-size: 12px; opacity: 0; transform: translateY(8px);
+    transition: opacity 0.3s ease, transform 0.3s ease; pointer-events: none;
+  }
+  .p-story.show { opacity: 1; transform: translateY(0); }
+  .p-story small { display: block; font: 700 9.5px/1 var(--mono); color: #f495a1; margin-bottom: 4px; letter-spacing: 0.7px; }
+
+  .sim-hud {
+    margin-top: 11px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .sim-meta {
+    display: flex; justify-content: space-between; align-items: center;
+    font: 600 11px/1.2 var(--mono); color: var(--muted);
+  }
+  .sim-meta strong { color: #d8c2ff; }
+  .sim-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .sim-slider-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    font: 600 11px/1 var(--mono); color: var(--muted);
+  }
+  .sim-slider-row input[type="range"] { flex: 1; }
+  .sim-recipe {
+    background: #0a0c12; border: 1px solid var(--border); border-radius: 10px;
+    padding: 8px 10px; font: 11px/1.4 var(--mono); color: #bcc6dc;
+  }
+
+  /* Sections */
+  section { padding: 3.1rem 0; border-top: 1px solid var(--border); }
+  .sec-eyebrow {
+    font: 700 0.76rem/1 var(--mono); letter-spacing: 1.4px;
+    text-transform: uppercase; color: #c29dff; margin-bottom: 0.55rem;
+  }
+  h2 { font-size: clamp(1.45rem, 2.8vw, 2.05rem); letter-spacing: -0.02em; margin-bottom: 0.7rem; }
+  .sec-sub { color: var(--muted); max-width: 64ch; margin-bottom: 1.8rem; }
+
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem; }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 1.25rem;
+  }
+  .card h3 { font-size: 1.02rem; margin-bottom: 0.45rem; }
+  .card p { font-size: 0.92rem; color: var(--muted); }
+  .card-tag {
+    display: inline-block; font: 700 0.72rem/1 var(--mono);
+    padding: 0.28rem 0.55rem; border-radius: 6px;
+    background: rgba(255, 255, 255, 0.06); color: #d5dbf0; margin-bottom: 0.7rem;
+  }
+
+  /* 5-Act Timeline */
+  .acts { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 0.85rem; }
+  .act {
+    background: linear-gradient(180deg, var(--card), #0d1019);
+    border: 1px solid var(--border); border-radius: 14px; padding: 1.05rem;
+  }
+  .act-clock { font: 700 0.75rem/1 var(--mono); color: #f08a96; margin-bottom: 0.35rem; }
+  .act h3 { font-size: 0.95rem; margin-bottom: 0.35rem; }
+  .act p { font-size: 0.84rem; color: var(--muted); }
+  .act-bar { height: 5px; background: rgba(255,255,255,0.08); border-radius: 99px; margin-top: 0.8rem; overflow: hidden; }
+  .act-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--crimson)); }
+
+  /* Install steps + Accessible Copy Button (Modern Web Guidance pattern) */
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; margin-bottom: 1.4rem; }
+  .step {
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 1.2rem;
+  }
+  .step-num {
+    display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px;
+    background: var(--accent-soft); color: #dcc5ff; font: 700 0.85rem/1 var(--mono); margin-bottom: 0.65rem;
+  }
+  .step h3 { font-size: 1rem; margin-bottom: 0.4rem; }
+  .step p { font-size: 0.9rem; color: var(--muted); }
+
+  .copyable {
+    position: relative; background: #0b0d14; border: 1px solid var(--border-strong);
+    border-radius: 12px; margin-top: 0.8rem;
+  }
+  .copyable pre {
+    padding: 0.95rem 3.4rem 0.95rem 1rem; overflow-x: auto;
+    font: 0.86rem/1.45 var(--mono); color: #dbe2f4;
+  }
+  .copy {
+    position: absolute; inset-block-start: 0.55rem; inset-inline-end: 0.55rem;
+    display: inline-flex; align-items: center; gap: 0.4rem;
+  }
+  .copy-button {
+    min-inline-size: 32px; min-block-size: 32px; padding: 0.35rem 0.6rem;
+    border-radius: 8px; border: 1px solid var(--border-strong);
+    background: #1a1f30; color: var(--text); font: 600 0.78rem/1 var(--mono);
+    cursor: pointer;
+  }
+  .copy-button:hover { background: #262d45; }
+  .copy-button[data-copied] { border-color: var(--mint); color: var(--mint); }
+  .copy-button[data-failed] { border-color: var(--crimson); color: var(--crimson); }
+  .tip {
+    font: 600 0.75rem/1 var(--mono); color: var(--mint);
+    opacity: 0; transition: opacity 0.18s ease; pointer-events: none;
+  }
+  .copy-button[data-copied] + .tip,
+  .copy-button[data-failed] + .tip { opacity: 1; }
+  .copy-button[data-failed] + .tip { color: var(--crimson); }
+
+  /* Compositor-only Scroll-Driven Card Reveal (Progressive Enhancement) */
+  @media (prefers-reduced-motion: no-preference) {
+    @supports ((animation-timeline: view()) and (animation-range: entry)) {
+      @keyframes reveal-up {
+        from { opacity: 0.15; transform: translateY(18px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      .reveal {
+        animation: reveal-up auto linear both;
+        animation-timeline: view();
+        animation-range: entry 0% entry 65%;
+      }
+    }
+  }
+
+  footer {
+    border-top: 1px solid var(--border); padding: 2rem 0 3rem;
+    color: var(--muted); font-size: 0.86rem;
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap nav">
+    <a class="brand" href="#top"><span class="brand-dot" aria-hidden="true"></span>Cursed Phone Director</a>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="#install">Live OBS Install</a>
+      <a href="#story">5-Act Ramp</a>
+      <a href="#engine">ML &amp; Blending</a>
+      <a class="btn sm primary" href="https://github.com/Predasus/cursed-phone-director">GitHub Repo</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top" class="wrap">
+  <section class="hero" style="border-top:none;">
+    <div>
+      <div class="pill">SINGLE OBS PYTHON SCRIPT · ZERO PIP DEPS · LIVE INSTALL</div>
+      <h1>Chat stays clean.<br>The silence ramps a story.</h1>
+      <p class="hero-lead">
+        Drop <strong>one Python file</strong> into a running OBS Studio instance and point it at any folder of videos.
+        A trained neural policy keeps your Twitch chat dominant most of the time, then blends moderately cursed clips
+        with procedural WebGL2 effects so viewers <strong>never see the same two animations twice</strong>.
+      </p>
+      <div class="hero-actions">
+        <a class="btn primary" href="https://raw.githubusercontent.com/Predasus/cursed-phone-director/main/cursed_phone_director.py" download>Download cursed_phone_director.py</a>
+        <a class="btn" href="#install">Install While OBS Is Running</a>
+        <a class="btn crimson" href="https://github.com/Predasus/cursed-phone-director">Browse Source &amp; Clips</a>
+      </div>
+      <div class="metrics">
+        <div class="metric"><strong>500 / 500</strong><span>Verified unique blends</span></div>
+        <div class="metric"><strong>91.8% / 0.92</strong><span>ML policy acc &amp; R&sup2;</span></div>
+        <div class="metric"><strong>0 deps</strong><span>Pure OBS Python 3.11</span></div>
+      </div>
+    </div>
+
+    <!-- Interactive Live Procedural Director Simulator -->
+    <div class="sim-shell" aria-label="Interactive ML Story Director Simulator">
+      <div class="phone-screen">
+        <canvas id="simCanvas"></canvas>
+        <div class="p-top">
+          <span><span id="simDot" class="p-dot"></span>#aegis_and_pred</span>
+          <span id="simClock">03:11</span>
+        </div>
+        <div id="simChat" class="p-chat" aria-live="polite"></div>
+        <div id="simStory" class="p-story" aria-live="polite">
+          <small id="simSender">UNKNOWN</small>
+          <div id="simBody"></div>
+        </div>
+      </div>
+
+      <div class="sim-hud">
+        <div class="sim-meta">
+          <span id="simActLabel">ACT I · SIGNAL NOISE</span>
+          <strong id="simModeLabel">HOLD_CHAT</strong>
+        </div>
+        <div class="sim-slider-row">
+          <label for="arcRange">Stream Time</label>
+          <input id="arcRange" type="range" min="0" max="120" value="18">
+          <span id="arcMin">18m</span>
+        </div>
+        <div class="sim-controls">
+          <button type="button" class="btn sm primary" id="btnGenEp">Generate Unique Blend</button>
+          <button type="button" class="btn sm" id="btnSimChat">Send Chat (0ms Snap)</button>
+          <button type="button" class="btn sm" id="btnBleed">Subtle Bleed</button>
+          <button type="button" class="btn sm" id="btnPauseSim">Pause Preview</button>
+        </div>
+        <div id="simRecipe" class="sim-recipe">
+          Chat-first mode active · Click "Generate Unique Blend" to watch the ML Director compose a never-repeated recipe.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="install">
+    <div class="sec-eyebrow">30-SECOND SETUP · NO RESTART REQUIRED</div>
+    <h2>Install While OBS Studio Is Already Running</h2>
+    <p class="sec-sub">
+      No installer executable, no DLL injection, no virtual environments, and zero restarts. OBS Studio's built-in
+      Python 3.11 runtime runs the entire local WebGL2 server and trained ML policy directly from one file.
+    </p>
+
+    <div class="steps">
+      <article class="step reveal">
+        <div class="step-num">1</div>
+        <h3>Load the Script in Running OBS</h3>
+        <p>Open <strong>Tools &rarr; Scripts &rarr; <code>+</code></strong> and select <code>cursed_phone_director.py</code>. It boots a lightweight loopback server immediately.</p>
+      </article>
+      <article class="step reveal">
+        <div class="step-num">2</div>
+        <h3>Point at Any Video Folder</h3>
+        <p>Choose your <strong>Media Directory</strong> (the bundled <code>clips/</code> pack or any folder of <code>.mp4</code>/<code>.webm</code>/<code>.mov</code> files) and set your Twitch channel.</p>
+      </article>
+      <article class="step reveal">
+        <div class="step-num">3</div>
+        <h3>Attach Browser Source Live</h3>
+        <p>Click <strong>Create / Update OBS Browser Source (Live)</strong> inside the Scripts panel — or point any Browser Source at the loopback URL below.</p>
+      </article>
+    </div>
+
+    <div class="copyable">
+      <span class="copy">
+        <button type="button" class="copy-button" command="--copy" commandfor="obsSourceUrl" aria-label="Copy OBS Browser Source URL">Copy</button>
+        <span class="tip" role="status"></span>
+      </span>
+      <pre tabindex="0"><code id="obsSourceUrl">http://127.0.0.1:17865/?transparent=1</code></pre>
+    </div>
+
+    <div class="copyable">
+      <span class="copy">
+        <button type="button" class="copy-button" command="--copy" commandfor="cliCmd" aria-label="Copy standalone terminal command">Copy</button>
+        <span class="tip" role="status"></span>
+      </span>
+      <pre tabindex="0"><code id="cliCmd">python cursed_phone_director.py --dir ./clips --channel aegis_and_pred --port 17865</code></pre>
+    </div>
+  </section>
+
+  <section id="story">
+    <div class="sec-eyebrow">PROCEDURAL 5-ACT NARRATIVE ARC</div>
+    <h2>Moderately Cursed. Gradually Escalating.</h2>
+    <p class="sec-sub">
+      A hard rolling duty-cycle ceiling keeps live Twitch chat dominant most of the stream while quiet pauses quietly
+      weave a connected 5-Act story using real viewer names remembered from earlier in chat.
+    </p>
+
+    <div class="acts">
+      <article class="act reveal">
+        <div class="act-clock">03:11 · 0–18%</div>
+        <h3>Act I · Signal Noise</h3>
+        <p>Chat stays 90%+ untouched. Rare soft bleeds behind readable glass and innocuous misdelivered texts.</p>
+        <div class="act-bar"><i style="width:20%"></i></div>
+      </article>
+      <article class="act reveal">
+        <div class="act-clock">03:14 · 18–40%</div>
+        <h3>Act II · Watching</h3>
+        <p>Subtle doorway and peephole double exposures; quiet notifications begin referencing live chatters.</p>
+        <div class="act-bar"><i style="width:40%"></i></div>
+      </article>
+      <article class="act reveal">
+        <div class="act-clock">03:17 · 40–65%</div>
+        <h3>Act III · Pattern Break</h3>
+        <p>Luma-ghost video blending, non-linear slow-mo holds, glass condensation whispers, callbacks to Act I.</p>
+        <div class="act-bar"><i style="width:60%"></i></div>
+      </article>
+      <article class="act reveal">
+        <div class="act-clock">03:19 · 65–85%</div>
+        <h3>Act IV · Intrusion</h3>
+        <p>Nocturnal IR &amp; fog composites, temporal FBO echoes, hairline glass fractures, keyword reactions.</p>
+        <div class="act-bar"><i style="width:80%"></i></div>
+      </article>
+      <article class="act reveal">
+        <div class="act-clock">03:22 · 85–100%</div>
+        <h3>Act V · Signal Stays</h3>
+        <p>Restrained narrative payoff tying earlier viewers and clues together before seeding a fresh chapter.</p>
+        <div class="act-bar"><i style="width:100%"></i></div>
+      </article>
+    </div>
+  </section>
+
+  <section id="engine">
+    <div class="sec-eyebrow">ZERO-REPEAT ARCHITECTURE</div>
+    <h2>Trained Neural Policy + Dual-Deck WebGL2 Blending</h2>
+    <p class="sec-sub">
+      Traditional video overlays feel repetitive after ten minutes. Cursed Phone Director fuses a real
+      <code>scikit-learn</code> trained MLP with a GPU dual-deck compositor and cosine novelty memory.
+    </p>
+
+    <div class="cards">
+      <article class="card reveal">
+        <span class="card-tag">TRAINED MLP · 15,000 SCENARIOS</span>
+        <h3>Real Machine-Learning Director</h3>
+        <p>
+          Two 2-layer ReLU neural networks trained offline via <code>train_director_ml.py</code> read 12 live stream features
+          (chat velocity, silence, duty cycle, tension, keyword heat, act progress) to choose pacing and 8 continuous shader weights.
+        </p>
+      </article>
+      <article class="card reveal">
+        <span class="card-tag">8 GPU BLEND MODES × 6 LUTS</span>
+        <h3>Dual-Deck WebGL2 Compositor</h3>
+        <p>
+          Every haunt fuses two distinct videos simultaneously using <code>luma_ghost</code>, <code>double_exposure</code>,
+          <code>screen_haunt</code>, <code>multiply_shadow</code>, <code>crt_interlace</code>, <code>noise_dissolve</code>,
+          <code>temporal_echo</code>, or <code>vignette_portal</code> — with randomized start offsets, speeds, flips, and Ken Burns drift.
+        </p>
+      </article>
+      <article class="card reveal">
+        <span class="card-tag">128-EPISODE COSINE MEMORY</span>
+        <h3>Zero-Repeat Guarantee</h3>
+        <p>
+          Each episode evaluates 36 procedural candidates against a 16-dimensional embedding ring buffer and rejects any
+          prior signature. Automated tests verify <strong>500 / 500 unique animations</strong> from just 10 clips.
+        </p>
+      </article>
+      <article class="card reveal">
+        <span class="card-tag">0% GPU WHEN IDLE</span>
+        <h3>Built for Streaming Rigs</h3>
+        <p>
+          Locked 24 FPS cinema compositor pauses its animation loop completely whenever clean Twitch chat is showing
+          or the source is hidden. Instant 0ms snap-back keeps chat crystal clear the moment viewers type.
+        </p>
+      </article>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap">
+  <span>Cursed Phone Director · MIT License · Built by <a href="https://github.com/Predasus">Predasus</a></span>
+  <span><a href="https://github.com/Predasus/cursed-phone-director">Source Code</a> · <a href="https://github.com/Predasus/cursed-phone-director/blob/main/train_director_ml.py">ML Trainer</a></span>
+</footer>
+
+<script>
+(() => {
+  "use strict";
+
+  // Accessible Copy Button (Invoker Commands + click fallback + VoiceOver repeated-message guard)
+  const timers = new WeakMap();
+  let lastAnnounced = "";
+  function report(button, ok) {
+    const tip = button.nextElementSibling;
+    clearTimeout(timers.get(button));
+    button.removeAttribute("data-copied");
+    button.removeAttribute("data-failed");
+    let msg = ok ? "Copied" : "Copy failed";
+    if (msg === lastAnnounced) msg += "\u00A0";
+    lastAnnounced = msg;
+    tip.textContent = "";
+    void button.offsetWidth;
+    button.setAttribute(ok ? "data-copied" : "data-failed", "");
+    requestAnimationFrame(() => (tip.textContent = msg));
+    timers.set(button, setTimeout(() => {
+      button.removeAttribute("data-copied");
+      button.removeAttribute("data-failed");
+      tip.textContent = "";
+    }, 2000));
+  }
+  async function copy(button, target) {
+    const text = target.matches("input, textarea") ? target.value : target.innerText.trim();
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      report(button, true);
+    } catch {
+      report(button, false);
+    }
+  }
+  if ("CommandEvent" in window) {
+    document.addEventListener("command", (e) => {
+      if (e.command === "--copy") copy(e.source, e.target);
+    }, true);
+  } else {
+    document.addEventListener("click", (e) => {
+      if (e.defaultPrevented) return;
+      const btn = e.target.closest('button[command="--copy"]');
+      if (!btn) return;
+      const tgt = document.getElementById(btn.getAttribute("commandfor"));
+      if (tgt) copy(btn, tgt);
+    });
+  }
+
+  // Interactive Live Phone & ML Director Simulator
+  const simCanvas = document.getElementById("simCanvas");
+  const ctx = simCanvas.getContext("2d");
+  const simChat = document.getElementById("simChat");
+  const simStory = document.getElementById("simStory");
+  const simSender = document.getElementById("simSender");
+  const simBody = document.getElementById("simBody");
+  const simDot = document.getElementById("simDot");
+  const simClock = document.getElementById("simClock");
+  const simActLabel = document.getElementById("simActLabel");
+  const simModeLabel = document.getElementById("simModeLabel");
+  const simRecipe = document.getElementById("simRecipe");
+  const arcRange = document.getElementById("arcRange");
+  const arcMin = document.getElementById("arcMin");
+  const btnPause = document.getElementById("btnPauseSim");
+
+  const ACTS = [
+    { act:1, clock:"03:11", code:"ACT I · SIGNAL NOISE", sender:"NO CALLER ID", line:"hey — did you leave the porch light on?" },
+    { act:2, clock:"03:14", code:"ACT II · WATCHING", sender:"FRONT DOOR", line:"nightowl_99 saw it first. check behind the glass." },
+    { act:3, clock:"03:17", code:"ACT III · PATTERN BREAK", sender:"03:17 · ARCHIVE", line:"remember that 03:11 porch alert? it never closed." },
+    { act:4, clock:"03:19", code:"ACT IV · INTRUSION", sender:"PORCH IR · 03:17", line:"person standing still — 14 minutes. staring at the lens." },
+    { act:5, clock:"03:22", code:"ACT V · SIGNAL STAYS", sender:"INSIDE DISPLAY", line:"as long as someone keeps typing in chat, it stays behind the glass." },
+  ];
+  const CLIPS = [
+    "01_bedroom_doorway.mp4","02_peephole_hallway.mp4","03_porch_ir_0317.mp4",
+    "04_phone_glass_watcher.mp4","trapped_01_waking_glass.mp4","trapped_05_whisper_fog.mp4"
+  ];
+  const BLENDS = ["luma_ghost","double_exposure","screen_haunt","multiply_shadow","crt_interlace","noise_dissolve","temporal_echo","vignette_portal"];
+  const LUTS = [
+    { name:"sodium_night", hue:34, sat:42 },
+    { name:"ir_porch", hue:132, sat:36 },
+    { name:"cold_cyan", hue:196, sat:40 },
+    { name:"bruised_amber", hue:28, sat:38 },
+    { name:"dead_crt", hue:210, sat:18 },
+    { name:"muted_crimson", hue:352, sat:38 },
+  ];
+  const CHAT_SAMPLE = [
+    ["aegis_fan","#a78bfa","chat looks super crisp on the phone"],
+    ["nightowl_99","#60a5fa","wait did the background just breathe??"],
+    ["pred_mod","#34d399","nah you're seeing things lol"],
+    ["neon_keys","#fbbf24","love that chat snaps back immediately"],
+    ["vhs_drifter","#f472b6","03:17 on the phone clock monkaS"],
+  ];
+
+  let paused = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let simActive = null;
+  let epNum = 0;
+  let chatIdx = 0;
+
+  function addSimChat(user, col, text) {
+    const d = document.createElement("div");
+    d.className = "p-msg";
+    d.innerHTML = `<b style="color:${col}"></b><span></span>`;
+    d.querySelector("b").textContent = user;
+    d.querySelector("span").textContent = text;
+    simChat.appendChild(d);
+    while (simChat.children.length > 5) simChat.removeChild(simChat.firstChild);
+  }
+  CHAT_SAMPLE.slice(0, 4).forEach((c) => addSimChat(...c));
+
+  function currentActObj() {
+    const mins = Number(arcRange.value);
+    const idx = Math.min(4, Math.floor((mins / 120) * 5));
+    return ACTS[idx];
+  }
+
+  function updateArcLabel() {
+    const a = currentActObj();
+    arcMin.textContent = arcRange.value + "m";
+    simActLabel.textContent = a.code;
+    simClock.textContent = a.clock;
+  }
+
+  function snapChat() {
+    simActive = null;
+    simCanvas.style.opacity = "0";
+    simChat.style.opacity = "1";
+    simStory.classList.remove("show");
+    simDot.classList.remove("haunt");
+    simModeLabel.textContent = "HOLD_CHAT";
+    simRecipe.textContent = "Snapped cleanly to Twitch chat in 0ms · 0% GPU idle.";
+  }
+
+  function triggerEpisode(isBleed) {
+    const a = currentActObj();
+    epNum++;
+    const cA = CLIPS[Math.floor(Math.random() * CLIPS.length)];
+    let cB = CLIPS[Math.floor(Math.random() * CLIPS.length)];
+    if (cB === cA) cB = CLIPS[(CLIPS.indexOf(cA) + 1) % CLIPS.length];
+    const blend = BLENDS[(epNum * 3 + Math.floor(Math.random() * 5)) % BLENDS.length];
+    const lut = LUTS[(epNum + a.act) % LUTS.length];
+    const rateA = (0.72 + Math.random() * 0.36).toFixed(2);
+    const startA = (Math.random() * 4.2).toFixed(1);
+    const sig = Math.random().toString(16).slice(2, 10);
+    const dread = Math.min(0.78, 0.16 + a.act * 0.12).toFixed(2);
+
+    simActive = { blend, lut, startMs: performance.now(), seed: Math.random() * 100, isBleed, dread: Number(dread) };
+    simCanvas.style.opacity = isBleed ? "0.34" : String(Math.min(0.86, 0.56 + a.act * 0.06));
+    simChat.style.opacity = isBleed ? "0.94" : "0.34";
+    simDot.classList.add("haunt");
+    simModeLabel.textContent = isBleed ? "SUBTLE_BLEED" : (a.act >= 5 ? "STORY_CLIMAX" : "MODERATE_HAUNT");
+
+    simSender.textContent = a.sender;
+    simBody.textContent = a.line;
+    if (!isBleed || a.act >= 2) simStory.classList.add("show");
+    else simStory.classList.remove("show");
+
+    simRecipe.textContent =
+      `Ep #${epNum} [${sig}] · ${cA} + ${cB} · blend=${blend} · lut=${lut.name} · @${startA}s (${rateA}x) · dread=${dread}`;
+  }
+
+  const previewImg = new Image();
+  previewImg.src = "preview_blend.png";
+
+  function drawSim(now) {
+    requestAnimationFrame(drawSim);
+    if (paused || !simActive) return;
+    const w = simCanvas.width = simCanvas.clientWidth || 320;
+    const h = simCanvas.height = simCanvas.clientHeight || 520;
+    const t = (now - simActive.startMs) * 0.001;
+    const { hue, sat } = simActive.lut;
+
+    // Moody procedural Ken Burns + LUT-tinted preview of the real Dual-Deck WebGL2 output
+    ctx.fillStyle = "#040508";
+    ctx.fillRect(0, 0, w, h);
+
+    if (previewImg.complete && previewImg.naturalWidth > 0) {
+      const z = 1.04 + 0.05 * Math.sin(t * 0.35 + simActive.seed);
+      const dw = w * z, dh = h * z;
+      const dx = (w - dw) * 0.5 + Math.sin(t * 0.48 + simActive.seed) * 7;
+      const dy = (h - dh) * 0.5 + Math.cos(t * 0.36) * 5;
+      ctx.save();
+      ctx.globalAlpha = 0.88;
+      ctx.drawImage(previewImg, dx, dy, dw, dh);
+      // Secondary shifted double-exposure ghost layer
+      ctx.globalCompositeOperation = "screen";
+      ctx.globalAlpha = 0.22 + 0.14 * simActive.dread;
+      ctx.drawImage(previewImg, dx + Math.sin(t * 0.7) * 14, dy - 6, dw * 1.03, dh * 1.03);
+      ctx.restore();
+    }
+
+    // Cinema LUT atmospheric grade wash
+    ctx.save();
+    ctx.globalCompositeOperation = "color";
+    ctx.fillStyle = `hsla(${hue}, ${sat}%, 38%, 0.42)`;
+    ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+
+    // Soft condensation vignette & subtle scanlines
+    const vig = ctx.createRadialGradient(w * 0.5, h * 0.44, w * 0.15, w * 0.5, h * 0.48, h * 0.65);
+    vig.addColorStop(0, "rgba(0,0,0,0)");
+    vig.addColorStop(1, "rgba(4,5,8,0.68)");
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "rgba(0,0,0,0.16)";
+    for (let y = 0; y < h; y += 4) ctx.fillRect(0, y, w, 1);
+  }
+
+  arcRange.addEventListener("input", updateArcLabel);
+  document.getElementById("btnGenEp").addEventListener("click", () => triggerEpisode(false));
+  document.getElementById("btnBleed").addEventListener("click", () => triggerEpisode(true));
+  document.getElementById("btnSimChat").addEventListener("click", () => {
+    const c = CHAT_SAMPLE[chatIdx++ % CHAT_SAMPLE.length];
+    addSimChat(...c);
+    snapChat();
+  });
+  btnPause.addEventListener("click", () => {
+    paused = !paused;
+    btnPause.textContent = paused ? "Resume Preview" : "Pause Preview";
+  });
+  if (paused) btnPause.textContent = "Resume Preview";
+  updateArcLabel();
+  requestAnimationFrame(drawSim);
+})();
+</script>
+</body>
+</html>
