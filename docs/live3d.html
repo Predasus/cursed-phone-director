@@ -290,7 +290,7 @@
   atlasHeadBone.add(nikkiHeadPivot);
   const ATLAS_WORLD_Y = -0.053;
   const NECK_BASE_WORLD_Y = -0.128;
-  const NECK_PIVOT_Z = -0.022;
+  const NECK_PIVOT_Z = -0.036; // True posterior cervical spine axis (behind earlobes, prevents throat crush & telescoping!)
 
   const hairUniforms = {
     uHairTime: { value: 0 },
@@ -401,6 +401,19 @@
              mat3 mInv = invNeckMat(shPin);
              transformed = uNeckPivot + mInv * (transformed - uNeckPivot);
            }
+           // Opposite-side Sternocleidomastoid (SCM) muscle tension pop + throat volume preservation!
+           if (position.y < -0.052 && position.y > -0.175 && position.z > -0.035) {
+             float tScm = clamp((-0.058 - position.y) / 0.105, 0.0, 1.0);
+             float scmCenterX = mix(0.048, 0.011, tScm);
+             float scmBandL = exp(-pow((position.x - scmCenterX) / 0.014, 2.0)) * sin(tScm * 3.14159);
+             float scmBandR = exp(-pow((position.x + scmCenterX) / 0.014, 2.0)) * sin(tScm * 3.14159);
+             // Turning left (uNeckRot.y > 0) pops right SCM; turning right pops left SCM!
+             float popR = max(0.0, uNeckRot.y) * 0.0042 * scmBandR;
+             float popL = max(0.0, -uNeckRot.y) * 0.0042 * scmBandL;
+             // Throat volume preservation when pitching chin down
+             float throatPres = max(0.0, uNeckRot.x) * 0.0030 * exp(-pow(position.x / 0.024, 2.0)) * sin(tScm * 3.14159);
+             transformed += normal * (popL + popR + throatPres);
+           }
            // 3D BODY HORROR VERTEX DEFORMATION (0 when human/normal, extreme when cursed!)
            if (uCurse > 0.005 || uJawStretch > 0.005) {
              // 1. Uncanny jaw unhinge & lower-face elongation (Mandela / Smile style)
@@ -439,6 +452,19 @@
            float crowZone = exp(-pow(length(vec2(abs(vHorPos.x) - 0.052, vHorPos.y - 0.030)) / 0.014, 2.0));
            float crowCrease = (0.5 + 0.5 * sin((vHorPos.y + abs(vHorPos.x) * 0.4) * 440.0)) * crowZone * uSmileW * 0.24;
            float nasoZone = exp(-pow(length(vec2(abs(vHorPos.x) - 0.028, vHorPos.y + 0.018)) / 0.016, 2.0));
+           // Wavelength-split RGB dermal subsurface wrap + tight epidermal sebum micro-lobe on T-zone/lips!
+           vec3 N_s = normalize(normal);
+           vec3 V_s = normalize(vViewPosition);
+           vec3 L_s = normalize(uKeyDir);
+           float ndlRaw = dot(N_s, L_s);
+           vec3 wrapRGB = max(vec3(0.0), (vec3(ndlRaw) + vec3(0.52, 0.26, 0.13)) / (1.0 + vec3(0.52, 0.26, 0.13)));
+           float rgbTermBand = smoothstep(-0.35, 0.12, ndlRaw) * (1.0 - smoothstep(0.08, 0.45, ndlRaw));
+           reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.32, 0.09, 0.04) * wrapRGB * rgbTermBand * uKeyCol;
+           vec3 H_s = normalize(L_s + V_s);
+           float tZone = exp(-pow(vHorPos.x / 0.032, 2.0)) * smoothstep(-0.075, 0.065, vHorPos.y);
+           float lipMoist = exp(-pow(length(vec2(vHorPos.x * 1.1, vHorPos.y + 0.038)) / 0.022, 2.0));
+           float microLobe = pow(max(0.0, dot(N_s, H_s)), 88.0) * (0.045 * tZone + 0.12 * lipMoist);
+           reflectedLight.directSpecular += uKeyCol * microLobe * max(0.0, ndlRaw);
            float dynCrease = clamp(frownCrease + fhCrease + crowCrease + nasoZone * uSmileW * 0.22, 0.0, 0.42);
            reflectedLight.directDiffuse *= (1.0 - dynCrease);
 
@@ -665,10 +691,11 @@
   function patchHairShader(mat, isCrown) {
     const cloned = mat.clone();
     cloned.side = THREE.DoubleSide;
-    cloned.alphaTest = isCrown ? 0.15 : 0.20;
+    cloned.alphaTest = isCrown ? 0.14 : 0.18;
+    cloned.alphaToCoverage = true; // WebGL2 MSAA alpha-to-coverage for silky strand tips!
     cloned.transparent = false;
     cloned.depthWrite = true;
-    cloned.roughness = 0.58;
+    cloned.roughness = 0.56;
     cloned.envMapIntensity = 0.30;
     cloned.onBeforeCompile = (shader) => {
       shader.uniforms.uHairTime = hairUniforms.uHairTime;
@@ -676,6 +703,7 @@
       shader.uniforms.uHeadRoll = hairUniforms.uHeadRoll;
       shader.uniforms.uHairFlow = hairUniforms.uHairFlow;
       shader.uniforms.uKeyCol = hairUniforms.uKeyCol;
+      shader.uniforms.uKeyDir = skinUniforms.uKeyDir;
 
       shader.vertexShader =
         `uniform float uHairTime;
@@ -700,25 +728,31 @@
 
       shader.fragmentShader =
         `uniform vec3 uKeyCol;
+         uniform vec3 uKeyDir;
          varying float vHairY;\n` +
         shader.fragmentShader.replace(
           "#include <lights_fragment_end>",
           `#include <lights_fragment_end>
-           // Scheuermann / Kajiya-Kay dual-specular anisotropic blonde hair sheen (controlled GTA VI exposure)
+           // Marschner / Kajiya-Kay Dual-Lobe Shifted-Tangent Specular (R cuticle + TRT honey-blonde glint + TT rim transmission!)
            vec3 N = normalize(normal);
            vec3 V = normalize(vViewPosition);
-           vec3 T = normalize(cross(N, vec3(0.95, 0.12, 0.28)));
-           vec3 H1 = normalize(V + normalize(vec3(0.45, 0.55, 0.70)));
-           vec3 H2 = normalize(V + normalize(vec3(-0.35, 0.42, 0.65)));
-           float tdoth1 = dot(T, H1);
-           float tdoth2 = dot(T, H2);
-           float spec1 = pow(sqrt(max(0.0, 1.0 - tdoth1 * tdoth1)), 54.0) * 0.16;
-           float spec2 = pow(sqrt(max(0.0, 1.0 - tdoth2 * tdoth2)), 16.0) * 0.18;
-           float rimSheen = pow(1.0 - abs(dot(N, V)), 2.6) * 0.18;
-           reflectedLight.directSpecular += (vec3(0.95, 0.90, 0.80) * spec1 + vec3(0.86, 0.66, 0.38) * (spec2 + rimSheen)) * uKeyCol;`
+           vec3 L = normalize(uKeyDir);
+           vec3 T0 = normalize(cross(N, vec3(0.95, 0.12, 0.28)));
+           float strandJitter = sin(vHairY * 180.0 + N.x * 24.0) * 0.08;
+           vec3 T1 = normalize(T0 + (0.14 + strandJitter) * N); // Primary R-lobe shifted toward roots
+           vec3 T2 = normalize(T0 + (-0.12 + strandJitter) * N); // Secondary TRT-lobe shifted toward tips
+           vec3 H = normalize(V + L);
+           float th1 = dot(T1, H);
+           float th2 = dot(T2, H);
+           float specR = pow(sqrt(max(0.0, 1.0 - th1 * th1)), 62.0) * 0.16;
+           float specTRT = pow(sqrt(max(0.0, 1.0 - th2 * th2)), 18.0) * 0.20;
+           // Marschner TT warm backlighting rim transmission through wavy tips
+           float wrapBack = max(0.0, dot(-N, L) * 0.5 + 0.5);
+           float rimTT = pow(1.0 - abs(dot(N, V)), 2.4) * pow(wrapBack, 1.8) * 0.26;
+           reflectedLight.directSpecular += (vec3(0.96, 0.92, 0.84) * specR + vec3(0.84, 0.68, 0.42) * (specTRT + rimTT)) * uKeyCol;`
         );
     };
-    cloned.customProgramCacheKey = () => isCrown ? "mandy_pony_crown_v4" : "mandy_frame_flow_v4";
+    cloned.customProgramCacheKey = () => isCrown ? "mandy_marschner_crown_v5" : "mandy_marschner_flow_v5";
     cloned.needsUpdate = true;
     return cloned;
   }
@@ -913,7 +947,7 @@
 
   // Load nikki_live.glb (cache-busted so browsers & OBS never serve stale model)
   const loader = new window.GLTFLoader();
-  loader.load("assets/nikki_live.glb?v=20261228_v11", (gltf) => {
+  loader.load("assets/nikki_live.glb?v=20261228_v12", (gltf) => {
     const model = gltf.scene;
     morphMeshes = [];
     let faceBoundsObj = null;
@@ -1245,10 +1279,11 @@
   let modeStartT = 0;
   let lastModeName = state.acting;
 
-  // Blink controller (natural full blinks + occasional double-blink)
+  // Blink controller (natural full blinks + occasional double-blink + automatic Blink-on-Head-Turn!)
   let nextBlinkAt = 1.6;
-  let blinkDur = 0.17;
+  let blinkDur = 0.21;
   let doubleBlinkQueued = false;
+  let lastTurnBlinkAt = -10;
 
   // Eye gaze controller (fast ~50ms saccades + constant physiological microsaccades + ocular tremor!)
   let gazeYaw = 0, gazePitch = 0;
@@ -1676,21 +1711,29 @@
 
     if (state.acting === "natural_watch") {
       // 25+ MULTI-KEYFRAME SKELETAL & FACIAL SEQUENCES (never-repeating shuffled deck, mirrored left/right = 50+ unique beats!)
+      // Implements Stop Staring / Pixar "Eyes Lead the Head" (110ms gaze anticipation) + Blink-on-Head-Turn!
       if (t - idleBeatStart > idleBeatDur) pickNextIdleBeat(t);
       const bt = t - idleBeatStart;
       const bp = bt / Math.max(0.1, idleBeatDur);
       const kf = evalKeyframeTrack(idleBeat, bp, idleDir);
+      const kfLead = evalKeyframeTrack(idleBeat, Math.min(1, bp + 0.028), idleDir); // Eyes lead head by ~110ms!
 
       setMorphExact("eyeBlink_L", blink * 0.96);
       setMorphExact("eyeBlink_R", blink * 0.94);
 
-      // Drive cervical neck, atlas, spine, clavicles, lean, and gaze from dense multi-keyframe track!
+      // Drive cervical neck, atlas, spine, clavicles, lean, and ANTICIPATED gaze from dense multi-keyframe track!
       tNeckYaw = kf[1]; tNeckPitch = kf[2]; tNeckRoll = kf[3];
       tYaw = kf[4]; tPitch = kf[5]; tRoll = kf[6];
       tSpinePitch = kf[7]; tShYaw = kf[8];
       tShY = breath + (kf[9] + kf[10]) * 0.35;
       tPosZ = kf[11];
-      targetGazeYaw = kf[12]; targetGazePitch = kf[13];
+      targetGazeYaw = kfLead[12]; targetGazePitch = kfLead[13];
+      // Trigger natural physiological Blink-on-Head-Turn when initiating a large gaze/neck pivot!
+      if (Math.abs((tYaw + tNeckYaw) - (headCur.yaw + neckCur.yaw)) > 0.22 && (t - lastTurnBlinkAt) > 1.4 && t < nextBlinkAt - 0.15) {
+        nextBlinkAt = t;
+        blinkDur = 0.20;
+        lastTurnBlinkAt = t;
+      }
 
       // Coupled anatomical FACS Action Units with organic L/R asymmetry
       setMorphExact("eyeWide_L", kf[14]); setMorphExact("eyeWide_R", kf[14] * 0.96);
