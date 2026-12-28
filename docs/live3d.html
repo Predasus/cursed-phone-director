@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,">
-<title>Cursed Phone Director v3 — Live 3D Nikki Overlay</title>
+<title>Cursed Phone Director v3 — LAM 3D Gaussian Splatting Overlay</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
@@ -15,18 +15,24 @@
     user-select: none;
   }
   #stage { position: fixed; inset: 0; width: 100%; height: 100%; }
+  #lamHost {
+    position: fixed; inset: 0; width: 100%; height: 100%;
+    z-index: 1; opacity: 1; pointer-events: none;
+    transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1), filter 0.35s ease, transform 0.6s ease;
+    transform-origin: 50% 42%;
+  }
+  #lamHost.snap-out, #gl.snap-out { transition: none !important; }
   #gl {
     position: fixed; inset: 0; width: 100%; height: 100%;
-    z-index: 1; opacity: 1;
+    z-index: 2; opacity: 1; pointer-events: none;
     transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1);
   }
-  #gl.snap-out { transition: none !important; }
 
   #topBar {
     position: fixed; top: 10px; left: 12px; right: 12px; z-index: 6;
     display: flex; align-items: center; justify-content: space-between;
     font: 600 11px/1.2 ui-monospace, Consolas, monospace;
-    color: rgba(240, 242, 248, 0.80);
+    color: rgba(240, 242, 248, 0.84);
     text-shadow: 0 1px 3px rgba(0,0,0,0.95);
     pointer-events: none;
   }
@@ -58,18 +64,6 @@
     color: #c4b5fd; letter-spacing: 0.06em; margin-bottom: 2px;
   }
   .story-card.alert .story-sender { color: #fca5a5; }
-  .story-receipt { margin-top: 3px; font-size: 10px; color: rgba(255,255,255,0.52); }
-
-  #whisperLayer {
-    position: fixed; inset: 0; z-index: 4;
-    display: flex; align-items: center; justify-content: center;
-    pointer-events: none; opacity: 0; transition: opacity 0.7s ease;
-  }
-  #whisperText {
-    font: italic 500 15px/1.4 Georgia, serif;
-    letter-spacing: 0.14em; color: rgba(235, 240, 255, 0.42);
-    text-shadow: 0 2px 10px rgba(0,0,0,0.95);
-  }
 
   #chatWrap {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 6;
@@ -91,372 +85,267 @@
 </head>
 <body>
 <div id="stage">
+  <div id="lamHost"></div>
   <canvas id="gl"></canvas>
   <div id="topBar">
     <span class="pill"><span class="dot haunt" id="liveDot"></span><span id="chanLabel">#aegis_and_pred</span></span>
     <span id="clockLabel">03:17</span>
   </div>
-  <div id="whisperLayer"><div id="whisperText">look closer</div></div>
   <div id="storyLayer"></div>
   <div id="chatWrap"></div>
 </div>
 
-<script src="assets/three_bundle.js"></script>
+<script src="assets/lam_bundle.js"></script>
 <script>
 (() => {
-  const THREE = window.THREE;
-  const GLTFLoader = window.GLTFLoader;
-  const RoomEnvironment = window.RoomEnvironment;
+  const lamHost = document.getElementById("lamHost");
   const canvas = document.getElementById("gl");
+  const gl = canvas.getContext("webgl2", { alpha: true, antialias: false });
   const chatWrap = document.getElementById("chatWrap");
-  const storyLayer = document.getElementById("storyLayer");
-  const whisperLayer = document.getElementById("whisperLayer");
-  const whisperText = document.getElementById("whisperText");
   const liveDot = document.getElementById("liveDot");
   const clockLabel = document.getElementById("clockLabel");
   const chanLabel = document.getElementById("chanLabel");
 
   // =========================================================================
-  // 1. THREE.JS SCENE + REAL-TIME DAMPED-SPRING FLOWING HAIR PHYSICS
+  // 1. REAL-TIME WEBGL2 HORROR POST-PROCESSING PIPELINE OVER LAM SPLAT CANVAS
   // =========================================================================
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.NoToneMapping; // Post shader applies ACES + LUTs cleanly
+  const VS = `#version 300 es
+    out vec2 vUv;
+    void main() {
+      vec2 p = vec2((gl_VertexID == 1) ? 3.0 : -1.0, (gl_VertexID == 2) ? 3.0 : -1.0);
+      vUv = p * 0.5 + 0.5;
+      gl_Position = vec4(p, 0.0, 1.0);
+    }`;
+  const FS = `#version 300 es
+    precision highp float;
+    in vec2 vUv; out vec4 outCol;
+    uniform float uTime, uGrain, uVhs, uFlicker, uRain, uHalation, uCrush, uUncanny, uPulse, uSubFlash;
+    uniform float uSlit, uMono;
+    uniform vec3 uKeyCol, uRimCol;
+    uniform int uLut;
+    uniform vec2 uRes;
 
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x040508);
+    float hash21(vec2 p) {
+      p = fract(p * vec2(123.34, 456.21));
+      p += dot(p, p + 45.32);
+      return fract(p.x * p.y);
+    }
 
-  // Studio-grade procedural dark room reflections (keeps eyes wet & alive!)
-  if (RoomEnvironment) {
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environment = envTex;
-    pmrem.dispose();
+    void main() {
+      vec2 uv = vUv;
+      float alpha = 0.0;
+      vec3 col = vec3(0.0);
+
+      // 1. Hallway Door-Crack Slit Shadow (left wooden door frame + warm vertical slit!)
+      if (uSlit > 0.05) {
+        float leftDoor = 1.0 - smoothstep(0.24, 0.28, uv.x);
+        float rightShadow = smoothstep(0.68, 0.92, uv.x) * 0.72;
+        float slitMask = max(leftDoor * 0.94, rightShadow) * uSlit;
+        alpha = max(alpha, slitMask);
+      }
+
+      // 2. Red Giant Analog VHS Head-Switching Tear & Tape Noise Bars
+      if (uVhs > 0.03) {
+        float headBar = smoothstep(0.045, 0.0, uv.y);
+        float row = hash21(vec2(floor(uv.y * 220.0), floor(uTime * 18.0)));
+        float tapeNoise = step(0.9962 - 0.004 * uVhs, row) * (0.28 + 0.55 * headBar) * uVhs;
+        if (tapeNoise > 0.01) {
+          col = mix(col, vec3(0.75, 0.78, 0.82), tapeNoise);
+          alpha = max(alpha, tapeNoise * 0.75);
+        }
+      }
+
+      // 3. Chat-Reactive OLED Underlight Glow + Practical Rig Color Wash
+      float oledPool = exp(-length((uv - vec2(0.5, 0.34)) * vec2(1.2, 1.3)) * 1.9);
+      col += vec3(0.42, 0.68, 1.0) * uPulse * oledPool * 0.38;
+      alpha = max(alpha, uPulse * oledPool * 0.28);
+
+      // 4. Sapphire S_Flicker Dying-Ballast Darkness Dip
+      if (uFlicker > 0.03) {
+        float dip = smoothstep(0.74, 0.98, sin(uTime * 17.3) * sin(uTime * 29.1 + 1.4)) * 0.48 * uFlicker;
+        alpha = max(alpha, dip);
+      }
+
+      // 5. Subliminal 2-frame flash
+      if (uSubFlash > 0.05) {
+        col = vec3(0.86, 0.88, 0.94);
+        alpha = max(alpha, uSubFlash * 0.78);
+      }
+
+      // 6. Dehancer Shadow-Weighted Silver-Halide Grain + Horror Vignette
+      float vig = smoothstep(0.36, 1.04, length((uv - 0.5) * vec2(1.14, 1.0)));
+      float gr = (hash21(gl_FragCoord.xy + fract(uTime * 11.7) * 90.0) - 0.5) * uGrain * 0.28;
+      col += vec3(max(0.0, gr)) + uKeyCol * 0.06 * (1.0 - vig);
+      alpha = clamp(alpha + vig * (0.48 + uCrush * 0.34) + abs(gr) * 0.45, 0.0, 0.94);
+
+      outCol = vec4(col, alpha);
+    }`;
+
+  let prog = null, tex = null, u = {};
+  if (gl) {
+    const mk = (type, src) => {
+      const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s));
+      return s;
+    };
+    prog = gl.createProgram();
+    gl.attachShader(prog, mk(gl.VERTEX_SHADER, VS));
+    gl.attachShader(prog, mk(gl.FRAGMENT_SHADER, FS));
+    gl.linkProgram(prog);
+    for (const k of ["uTex","uTime","uGrain","uVhs","uFlicker","uRain","uHalation","uCrush","uUncanny","uPulse","uSubFlash","uSlit","uMono","uZoom","uKeyCol","uRimCol","uLut","uRes"]) {
+      u[k] = gl.getUniformLocation(prog, k);
+    }
+    tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   }
 
-  // Portrait 68mm camera (chest-up, centered on eyes)
-  const camera = new THREE.PerspectiveCamera(27, 9 / 16, 0.05, 10.0);
-  camera.position.set(0.0, 0.015, 0.72);
-  camera.lookAt(0.0, -0.005, 0.0);
-
-  // Offscreen RenderTarget + Fullscreen WebGL2 Horror Post-Processing Quad
-  let rt = new THREE.WebGLRenderTarget(360, 640, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat });
-  const postScene = new THREE.Scene();
-  const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  const postUniforms = {
-    tScene:       { value: rt.texture },
-    uTime:        { value: 0.0 },
-    uGrain:       { value: 0.24 },
-    uVhs:         { value: 0.16 },
-    uFlicker:     { value: 0.08 },
-    uHalation:    { value: 0.36 },
-    uRain:        { value: 0.24 },
-    uCrush:       { value: 0.56 },
-    uUncanny:     { value: 0.0 },
-    uSubFlash:    { value: 0.0 },
-    uChatPulse:   { value: 0.0 },
-    uMono:        { value: 0.0 },
-    uLut:         { value: 7 },
-    uRes:         { value: new THREE.Vector2(360, 640) },
-  };
-
-  const postMat = new THREE.ShaderMaterial({
-    uniforms: postUniforms,
-    depthTest: false,
-    depthWrite: false,
-    vertexShader: `
-      varying vec2 vUv;
-      void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
-    `,
-    fragmentShader: `
-      precision highp float;
-      varying vec2 vUv;
-      uniform sampler2D tScene;
-      uniform float uTime, uGrain, uVhs, uFlicker, uHalation, uRain, uCrush, uUncanny, uSubFlash, uChatPulse, uMono;
-      uniform int uLut;
-      uniform vec2 uRes;
-
-      float hash21(vec2 p) {
-        p = fract(p * vec2(123.34, 456.21));
-        p += dot(p, p + 45.32);
-        return fract(p.x * p.y);
-      }
-      vec3 rainLayer(vec2 uv, float t, float scale) {
-        vec2 st = uv * vec2(scale * 0.56, scale);
-        st.y += t * 0.22;
-        vec2 id = floor(st);
-        float n = hash21(id);
-        t += n * 6.2831;
-        float x = (n - 0.5) * 0.70;
-        float y = -sin(t + sin(t) * 0.5) * 0.40;
-        vec2 gv = fract(st) - 0.5;
-        vec2 dp = (gv - vec2(x, y)) / vec2(1.0, 1.6);
-        float drop = smoothstep(0.068, 0.025, length(dp));
-        return vec3(dp * drop * 1.8, drop);
-      }
-      vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
-
-      void main() {
-        vec2 uv = vUv;
-        // 1. Dehancer 35mm Gate Weave
-        vec2 weave = vec2(sin(uTime * 3.7), cos(uTime * 4.9)) * (0.75 / max(uRes, vec2(180.0)));
-        uv = clamp(uv + weave, 0.002, 0.998);
-
-        // 2. Red Giant Analog VHS Tracking + Bottom Head-Switching Tear
-        float tapeNoise = 0.0;
-        if (uVhs > 0.03) {
-          float headBar = smoothstep(0.042, 0.0, uv.y);
-          float tear = (hash21(vec2(floor(uv.y * 160.0), floor(uTime * 24.0))) - 0.5) * 0.045 * headBar * uVhs;
-          float band = exp(-pow((uv.y - fract(uTime * 0.16)) * 18.0, 2.0));
-          float jitter = sin(uv.y * 85.0 + uTime * 30.0) * 0.005 * band * uVhs;
-          uv.x = clamp(uv.x + tear + jitter, 0.002, 0.998);
-          float row = hash21(vec2(floor(uv.y * 220.0), floor(uTime * 18.0)));
-          tapeNoise = step(0.9968 - 0.004 * uVhs, row) * (0.24 + 0.45 * headBar) * uVhs;
-        }
-
-        // 3. Rain-on-Glass Refraction
-        vec2 rOff = vec2(0.0);
-        float rMask = 0.0;
-        if (uRain > 0.03) {
-          vec3 r1 = rainLayer(vUv, uTime * 0.85, 6.5);
-          vec3 r2 = rainLayer(vUv + vec2(0.37, 0.19), uTime * 0.62, 11.0);
-          rOff = (r1.xy * 0.020 + r2.xy * 0.012) * uRain;
-          rMask = clamp((r1.z + r2.z * 0.55) * uRain, 0.0, 1.0);
-        }
-        vec2 dUv = clamp(uv + rOff, 0.002, 0.998);
-
-        float disp = rMask * 0.0018 + uVhs * 0.0032;
-        vec3 col = vec3(
-          texture2D(tScene, clamp(dUv + vec2(disp, 0.0), 0.002, 0.998)).r,
-          texture2D(tScene, dUv).g,
-          texture2D(tScene, clamp(dUv - vec2(disp * 1.15, 0.0), 0.002, 0.998)).b
-        );
-        col += vec3(0.76, 0.78, 0.82) * tapeNoise;
-
-        // 4. Kodak 35mm Highlight Halation
-        float l = dot(col, vec3(0.299, 0.587, 0.114));
-        col += col * vec3(1.24, 0.80, 0.62) * smoothstep(0.45, 0.92, l) * uHalation * 0.42;
-        col += vec3(0.55, 0.65, 0.78) * rMask * 0.09;
-
-        // 5. Kate Oja / Obsession Subtle Uncanny Contrast (hollow sockets + matte canvas, zero distortion)
-        if (uUncanny > 0.03) {
-          float lU = dot(col, vec3(0.299, 0.587, 0.114));
-          col = mix(col, vec3(lU), uUncanny * 0.24);
-          col = mix(col, smoothstep(vec3(0.04), vec3(0.94), col), uUncanny * 0.30);
-        }
-
-        // 6. Subliminal 2-frame pulse
-        if (uSubFlash > 0.05) {
-          col = mix(col, vec3(pow(l, 1.2) * 1.45), uSubFlash * 0.82);
-        }
-
-        // 7. Sapphire S_Flicker Dying-Ballast Voltage Dimming
-        if (uFlicker > 0.03) {
-          float dip = smoothstep(0.74, 0.98, sin(uTime * 17.3) * sin(uTime * 29.1 + 1.4)) * 0.34 * uFlicker;
-          col *= clamp(1.0 - dip, 0.54, 1.04);
-        }
-
-        // 8. DaVinci Shadow Concealment + Selective Skin Preservation + ACES + 8 LUTs
-        float skinM = clamp((col.r - col.b) * 2.5, 0.0, 1.0) * smoothstep(0.12, 0.42, l);
-        col = pow(max(col, vec3(0.0)), vec3(mix(1.0 + uCrush * 0.42, 1.0, skinM * 0.65)));
-        col = aces(col * 1.12);
-        float lg = dot(col, vec3(0.299, 0.587, 0.114));
-
-        if (uMono > 0.05) {
-          col = mix(col, vec3(lg * 0.60, lg * 1.12, lg * 0.72), uMono);
-        } else if (uLut == 0) {
-          col = mix(col, vec3(col.r * 1.06, col.g * 0.94, col.b * 0.80), 0.45);         // sodium_night
-        } else if (uLut == 1) {
-          col = vec3(lg * 0.60, lg * 1.12, lg * 0.72);                                  // ir_porch
-        } else if (uLut == 2) {
-          col = mix(vec3(lg), col * vec3(0.78, 0.94, 1.10), 0.58);                      // moonlight_steel
-        } else if (uLut == 3) {
-          col = mix(vec3(lg * 0.95), col * vec3(1.08, 0.90, 0.72), 0.52);               // tungsten_warm
-        } else if (uLut == 4) {
-          col = mix(vec3(lg * 0.90, lg * 0.94, lg * 0.98), col, 0.38);                  // dead_crt
-        } else if (uLut == 5) {
-          col = mix(vec3(lg * 0.94), col * vec3(1.12, 0.78, 0.82), 0.50);               // muted_crimson
-        } else if (uLut == 7) {
-          col = mix(vec3(lg * lg * 1.28 + lg * 0.10), col, 0.48);                       // silver_bleach
-        }
-
-        // 9. Dehancer Shadow-Weighted Silver-Halide Grain + Vignette
-        float gr = (hash21(gl_FragCoord.xy + fract(uTime * 11.7) * 90.0) - 0.5) * uGrain * 0.22 * (0.45 + 0.95 * (1.0 - lg));
-        float vig = 1.0 - smoothstep(0.32, 1.02, length((vUv - 0.5) * vec2(1.15, 1.0)));
-        gl_FragColor = vec4(clamp((col + gr) * (0.30 + 0.70 * vig), 0.0, 1.0), 1.0);
-      }
-    `
-  });
-  postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMat));
-
   // =========================================================================
-  // 2. 6 GROUNDED PRACTICAL 3D LIGHTING RIGS + 3D DOORWAY PROP
+  // 2. 52-ARKIT PROCEDURAL HORROR ACTING + LAM 3D GAUSSIAN AVATAR INIT
   // =========================================================================
-  const keyLight = new THREE.SpotLight(0xffe0b8, 2.2, 4.0, Math.PI / 4, 0.65, 1.2);
-  keyLight.position.set(-0.45, 0.22, 0.65);
-  scene.add(keyLight);
+  const ARKIT_NAMES = [
+    "browDownLeft","browDownRight","browInnerUp","browOuterUpLeft","browOuterUpRight",
+    "cheekPuff","cheekSquintLeft","cheekSquintRight","eyeBlinkLeft","eyeBlinkRight",
+    "eyeLookDownLeft","eyeLookDownRight","eyeLookInLeft","eyeLookInRight","eyeLookOutLeft","eyeLookOutRight",
+    "eyeLookUpLeft","eyeLookUpRight","eyeSquintLeft","eyeSquintRight","eyeWideLeft","eyeWideRight",
+    "jawForward","jawLeft","jawOpen","jawRight","mouthClose","mouthDimpleLeft","mouthDimpleRight",
+    "mouthFrownLeft","mouthFrownRight","mouthFunnel","mouthLeft","mouthLowerDownLeft","mouthLowerDownRight",
+    "mouthPressLeft","mouthPressRight","mouthPucker","mouthRight","mouthRollLower","mouthRollUpper",
+    "mouthShrugLower","mouthShrugUpper","mouthSmileLeft","mouthSmileRight","mouthStretchLeft","mouthStretchRight",
+    "mouthUpperUpLeft","mouthUpperUpRight","noseSneerLeft","noseSneerRight","tongueOut"
+  ];
+  const expr = {};
+  const exprTarget = {};
+  for (const n of ARKIT_NAMES) { expr[n] = 0.0; exprTarget[n] = 0.0; }
 
-  const rimLight = new THREE.DirectionalLight(0x5282c8, 0.85);
-  rimLight.position.set(0.55, 0.30, -0.45);
-  scene.add(rimLight);
-
-  const chatOledLight = new THREE.PointLight(0x74b4ff, 0.0, 1.6, 1.5);
-  chatOledLight.position.set(0.0, -0.22, 0.36);
-  scene.add(chatOledLight);
-
-  const fillLight = new THREE.HemisphereLight(0x283654, 0x09080b, 0.45);
-  scene.add(fillLight);
-
-  // 3D Wooden Doorway Prop (slides into left frame during doorway_peer / hallway_door_crack)
-  const doorGeo = new THREE.BoxGeometry(0.45, 1.2, 0.14);
-  const doorMat = new THREE.MeshStandardMaterial({ color: 0x0b0908, roughness: 0.86, metalness: 0.04 });
-  const doorProp = new THREE.Mesh(doorGeo, doorMat);
-  doorProp.position.set(-0.55, 0.0, 0.18);
-  scene.add(doorProp);
+  let actingMode = "natural_watch";
+  let lamState = "Idle";
+  let lamRenderer = null;
+  let lamCanvas = null;
 
   const RIGS = {
-    bedroom_345am:       { key: 0x9ab4f5, ki: 1.55, kx: -0.48, ky: 0.28, rim: 0x567ad8, ri: 0.95, fi: 0.32, lut: 2, mono: 0.0, flicker: 0.00, crush: 0.62 },
-    nightstand_tungsten: { key: 0xffb874, ki: 2.35, kx: -0.52, ky: 0.14, rim: 0x484e68, ri: 0.55, fi: 0.38, lut: 3, mono: 0.0, flicker: 0.04, crush: 0.48 },
-    hallway_door_crack:  { key: 0xffcc8a, ki: 2.45, kx: -0.18, ky: 0.18, rim: 0x3a64a6, ri: 0.72, fi: 0.28, lut: 7, mono: 0.0, flicker: 0.00, crush: 0.58 },
-    phone_screen_glow:   { key: 0x82bfff, ki: 1.65, kx:  0.04, ky: -0.26, rim: 0x4864b8, ri: 0.75, fi: 0.26, lut: 2, mono: 0.0, flicker: 0.05, crush: 0.60 },
-    dying_ballast:       { key: 0xd8f5e0, ki: 2.10, kx:  0.08, ky: 0.48, rim: 0x62807a, ri: 0.65, fi: 0.34, lut: 4, mono: 0.0, flicker: 0.82, crush: 0.50 },
-    porch_ir_0317:       { key: 0xb8ffd0, ki: 2.25, kx:  0.10, ky: 0.22, rim: 0x72c88e, ri: 0.80, fi: 0.40, lut: 1, mono: 0.82, flicker: 0.08, crush: 0.56 },
+    bedroom_345am:       { key: [0.64, 0.76, 1.00], rim: [0.34, 0.48, 0.86], lut: 2, mono: 0.0, flicker: 0.00, crush: 0.60, slit: 0.00 },
+    nightstand_tungsten: { key: [1.00, 0.74, 0.44], rim: [0.40, 0.30, 0.24], lut: 3, mono: 0.0, flicker: 0.04, crush: 0.46, slit: 0.00 },
+    hallway_door_crack:  { key: [1.00, 0.80, 0.54], rim: [0.20, 0.34, 0.62], lut: 7, mono: 0.0, flicker: 0.00, crush: 0.56, slit: 0.88 },
+    phone_screen_glow:   { key: [0.56, 0.80, 1.00], rim: [0.28, 0.46, 0.92], lut: 2, mono: 0.0, flicker: 0.05, crush: 0.58, slit: 0.00 },
+    dying_ballast:       { key: [0.86, 0.96, 0.88], rim: [0.50, 0.62, 0.60], lut: 4, mono: 0.0, flicker: 0.82, crush: 0.50, slit: 0.00 },
+    porch_ir_0317:       { key: [0.74, 1.00, 0.82], rim: [0.56, 0.94, 0.68], lut: 1, mono: 0.82, flicker: 0.08, crush: 0.54, slit: 0.00 },
   };
-
-  // =========================================================================
-  // 3. LOAD NIKKI_LIVE.GLB + WIRE REAL-TIME GPU FLOWING HAIR PHYSICS
-  // =========================================================================
-  const nikkiPivot = new THREE.Group();
-  // Rotate so ICT-FaceKit (+Y front? Wait: Blender -Y is front -> glTF +Z is front)
-  scene.add(nikkiPivot);
-
-  let faceMesh = null;
-  let morphDict = {};
-  let hairUniforms = {
-    uHairTime: { value: 0.0 },
-    uHairLag:  { value: new THREE.Vector3(0, 0, 0) },
-    uHeadRoll: { value: 0.0 },
-    uHairFlow: { value: 1.0 },
-  };
-
-  const loader = new GLTFLoader();
-  loader.load("assets/nikki_live.glb", (gltf) => {
-    const root = gltf.scene;
-    root.traverse((obj) => {
-      if (!obj.isMesh) return;
-      if (obj.morphTargetDictionary && obj.morphTargetInfluences) {
-        faceMesh = obj;
-        morphDict = obj.morphTargetDictionary;
-      }
-      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-      mats.forEach((m) => {
-        if (!m) return;
-        const nm = (m.name || "").toLowerCase();
-        if (nm.includes("haircards")) {
-          m.side = THREE.DoubleSide;
-          m.alphaTest = 0.28;
-          m.transparent = false;
-          m.depthWrite = true;
-          m.roughness = 0.44;
-          m.envMapIntensity = 0.55;
-          // Damped-Spring Secondary Hair Physics Shader Injection
-          m.onBeforeCompile = (shader) => {
-            shader.uniforms.uHairTime = hairUniforms.uHairTime;
-            shader.uniforms.uHairLag  = hairUniforms.uHairLag;
-            shader.uniforms.uHeadRoll = hairUniforms.uHeadRoll;
-            shader.uniforms.uHairFlow = hairUniforms.uHairFlow;
-            shader.vertexShader = `
-              uniform float uHairTime;
-              uniform vec3 uHairLag;
-              uniform float uHeadRoll;
-              uniform float uHairFlow;
-            ` + shader.vertexShader.replace(
-              "#include <begin_vertex>",
-              `#include <begin_vertex>
-              // In glTF UV space: v=0.0 is root (locked to scalp!), v=1.0 is tip (flows freely!)
-              float tipW = clamp(uv.y, 0.0, 1.0);
-              float bend = pow(tipW, 1.85) * uHairFlow;
-              float phase = transformed.x * 26.0 + transformed.z * 21.0;
-              float waveX = sin(uHairTime * 1.85 + phase) * 0.0046 + sin(uHairTime * 3.3 + phase * 1.7) * 0.0018;
-              float waveZ = cos(uHairTime * 1.55 + phase * 0.9) * 0.0038;
-              vec3 gravTilt = vec3(-sin(uHeadRoll) * 0.042, -abs(sin(uHeadRoll)) * 0.012, 0.0);
-              transformed += (uHairLag * 0.048 + gravTilt + vec3(waveX, 0.0, waveZ)) * bend;
-              `
-            );
-          };
-          m.needsUpdate = true;
-        } else if (nm.includes("cornea")) {
-          m.transparent = true;
-          m.opacity = 0.10;
-          m.roughness = 0.04;
-          m.metalness = 0.02;
-          m.envMapIntensity = 1.4;
-          m.depthWrite = false;
-        } else if (nm.includes("invis") || nm.includes("lacrimal")) {
-          m.visible = false;
-        } else if (nm.includes("face") || nm.includes("back")) {
-          m.envMapIntensity = 0.12;
-        } else {
-          m.envMapIntensity = 0.25;
-        }
-      });
-    });
-
-    // Center Nikki cleanly in frame using bounding box
-    const box = new THREE.Box3().setFromObject(root);
-    const center = box.getCenter(new THREE.Vector3());
-    root.position.set(-center.x, -center.y - 0.015, -center.z);
-    nikkiPivot.add(root);
-    if (window.parent !== window) {
-      window.parent.postMessage({ type: "live3dReady", morphCount: Object.keys(morphDict).length }, "*");
-    }
-  });
-
-  // =========================================================================
-  // 4. PROCEDURAL FACS ACTING + DAMPED-SPRING HAIR PHYSICS + CHAT SNAP-BACK
-  // =========================================================================
-  let actingMode = "natural_watch"; // natural_watch | two_faced_pivot | doorway_peer | reading_chat | obsession_uncanny
-  let rigOverride = "auto";
+  let curRig = RIGS.bedroom_345am;
+  let rigOverride = "bedroom_345am";
   let lutOverride = "auto";
   let shutterMode = "auto";
-  let keyMult = 1.0;
-  let uncannyOverride = null;
   let snapActive = false;
-  let paused = false;
+  let uncannyOverride = null;
 
-  // Hair damped-spring physics state
-  let prevYaw = 0, prevPitch = 0, prevRoll = 0;
-  let hairLagX = 0, hairLagY = 0, hairLagZ = 0;
-  let hairVelX = 0, hairVelY = 0, hairVelZ = 0;
+  const postCfg = {
+    grain: 0.24, vhs: 0.16, flicker: 0.00, rain: 0.22,
+    hal: 0.36, crush: 0.60, keyMult: 1.0, uncanny: 0.0,
+  };
 
   let elapsed = 0, lastTick = 0, frameCount = 0;
   let blinkTimer = 2.6, blinkAmt = 0;
   let saccadeTimer = 1.4, targetGazeX = 0, targetGazeY = 0, gazeX = 0, gazeY = 0;
   let chatPulse = 0.0, subFlash = 0.0;
 
-  function setMorph(name, val) {
-    if (!faceMesh || !(name in morphDict)) return;
-    const idx = morphDict[name];
-    const cur = faceMesh.morphTargetInfluences[idx] || 0;
-    faceMesh.morphTargetInfluences[idx] = cur + (val - cur) * 0.22;
+  function stepExpression(dt) {
+    for (const n of ARKIT_NAMES) exprTarget[n] = 0.0;
+    let uVal = 0.0;
+    if (actingMode === "two_faced_pivot") {
+      lamState = "Responding";
+      const cyc = elapsed % 6.0;
+      const smile = cyc < 3.2 ? Math.sin(Math.min(1.0, cyc / 0.8) * Math.PI * 0.5) * 0.65 : Math.max(0.0, 1.0 - (cyc - 3.2) * 3.0) * 0.65;
+      exprTarget.mouthSmileLeft = smile; exprTarget.mouthSmileRight = smile * 0.94;
+      exprTarget.cheekSquintLeft = smile * 0.78; exprTarget.cheekSquintRight = smile * 0.75;
+      exprTarget.eyeSquintLeft = smile * 0.48; exprTarget.eyeSquintRight = smile * 0.45;
+      if (cyc >= 3.2) { exprTarget.eyeWideLeft = 0.14; exprTarget.eyeWideRight = 0.14; }
+      exprTarget.jawOpen = smile * 0.14;
+    } else if (actingMode === "doorway_peer") {
+      lamState = "Listening";
+      exprTarget.mouthSmileLeft = 0.06; exprTarget.mouthSmileRight = 0.04;
+      exprTarget.eyeWideLeft = 0.08; exprTarget.eyeWideRight = 0.08;
+    } else if (actingMode === "reading_chat") {
+      lamState = "Listening";
+      targetGazeY = 0.46;
+      targetGazeX = Math.sin(elapsed * 1.9) * 0.30;
+      exprTarget.mouthSmileLeft = 0.18; exprTarget.mouthSmileRight = 0.14;
+      exprTarget.cheekSquintLeft = 0.12; exprTarget.cheekSquintRight = 0.10;
+      exprTarget.jawOpen = 0.04;
+    } else if (actingMode === "obsession_uncanny") {
+      lamState = "Thinking";
+      uVal = 0.76;
+      exprTarget.mouthSmileLeft = 0.34; exprTarget.mouthSmileRight = 0.30;
+      exprTarget.eyeWideLeft = 0.22; exprTarget.eyeWideRight = 0.22;
+      exprTarget.browInnerUp = 0.12;
+      exprTarget.jawOpen = 0.02;
+    } else {
+      lamState = "Idle";
+      exprTarget.mouthSmileLeft = 0.04; exprTarget.mouthSmileRight = 0.03;
+      exprTarget.eyeSquintLeft = 0.04; exprTarget.eyeSquintRight = 0.04;
+    }
+    postCfg.uncanny = uncannyOverride !== null ? uncannyOverride : uVal;
+
+    // Natural Blink (suppressed during obsession_uncanny!)
+    if (actingMode !== "obsession_uncanny") {
+      blinkTimer -= dt;
+      if (blinkTimer <= 0) { blinkAmt = 1.0; blinkTimer = 2.4 + Math.random() * 2.8; }
+      blinkAmt = Math.max(0.0, blinkAmt - dt * 7.5);
+    } else {
+      blinkAmt = 0.0;
+    }
+    exprTarget.eyeBlinkLeft = blinkAmt;
+    exprTarget.eyeBlinkRight = blinkAmt * 0.96;
+
+    if (actingMode !== "reading_chat") {
+      saccadeTimer -= dt;
+      if (saccadeTimer <= 0) {
+        targetGazeX = (Math.random() - 0.5) * 0.14;
+        targetGazeY = (Math.random() - 0.5) * 0.08;
+        saccadeTimer = 1.1 + Math.random() * 1.8;
+      }
+    }
+    gazeX += (targetGazeX - gazeX) * 0.25;
+    gazeY += (targetGazeY - gazeY) * 0.25;
+    exprTarget.eyeLookInLeft  = Math.max(0, -gazeX); exprTarget.eyeLookOutLeft  = Math.max(0,  gazeX);
+    exprTarget.eyeLookOutRight = Math.max(0, -gazeX); exprTarget.eyeLookInRight = Math.max(0,  gazeX);
+    exprTarget.eyeLookDownLeft = Math.max(0, gazeY); exprTarget.eyeLookDownRight = Math.max(0, gazeY);
+    exprTarget.eyeLookUpLeft   = Math.max(0, -gazeY); exprTarget.eyeLookUpRight = Math.max(0, -gazeY);
+
+    for (const n of ARKIT_NAMES) {
+      expr[n] += (exprTarget[n] - expr[n]) * 0.28;
+    }
+    return expr;
   }
 
-  function applyRig(rigId) {
-    const r = RIGS[rigId] || RIGS.bedroom_345am;
-    keyLight.color.setHex(r.key);
-    keyLight.intensity = r.ki * keyMult;
-    keyLight.position.set(r.kx, r.ky, 0.65);
-    rimLight.color.setHex(r.rim);
-    rimLight.intensity = r.ri;
-    fillLight.intensity = r.fi;
-    postUniforms.uMono.value = r.mono;
-    if (lutOverride === "auto") postUniforms.uLut.value = r.lut;
-    postUniforms.uFlicker.value = r.flicker;
-    postUniforms.uCrush.value = r.crush;
+  let lamLoadPct = 0;
+  async function initLam() {
+    if (!window.LAM || !window.LAM.GaussianSplatRenderer) return;
+    lamRenderer = await window.LAM.GaussianSplatRenderer.getInstance(
+      lamHost,
+      "assets/lam_avatar.zip",
+      {
+        getChatState: () => lamState,
+        getExpressionData: () => expr,
+        backgroundColor: "0x06070b",
+        alpha: 1.0,
+        loadProgress: (p) => {
+          lamLoadPct = p;
+          if (p >= 1 && window.parent !== window) {
+            window.parent.postMessage({ type: "live3dReady", morphCount: ARKIT_NAMES.length, engine: "LAM_GaussianSplat" }, "*");
+          }
+        },
+      }
+    );
+    lamCanvas = lamHost.querySelector("canvas");
   }
-  applyRig("bedroom_345am");
+  initLam().catch(err => console.error("LAM init failed:", err));
 
+  // =========================================================================
+  // 3. CHAT OVERLAY + 0MS SNAP-BACK + 24 FPS POST LOOP
+  // =========================================================================
   const USER_COLORS = ["#c084fc","#60a5fa","#34d399","#fbbf24","#f472b6","#38bdf8"];
   function appendChatMessage(user, text, color, badge, notifyBackend = false) {
     const row = document.createElement("div");
@@ -478,24 +367,23 @@
       fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ user, text }) }).catch(() => {});
     }
   }
-
   for (const [u, m, c, b] of [
-    ["NightOwl99", "yo wait did she just look down at chat??", "#60a5fa", "SUB"],
-    ["Kira_V", "nah look at the hair moving in the draft", "#34d399", ""],
-    ["ViceGhost", "why did she stop blinking...", "#c084fc", "VIP"],
+    ["NightOwl99", "yo wait is that an actual live 3D scan?!", "#60a5fa", "SUB"],
+    ["Kira_V", "look at the hair strands moving when she breathes", "#34d399", ""],
+    ["ViceGhost", "why did she just stop blinking...", "#c084fc", "VIP"],
   ]) appendChatMessage(u, m, c, b, false);
 
   function snapToChat(isSnap) {
     snapActive = isSnap;
     if (isSnap) {
-      canvas.classList.add("snap-out");
-      canvas.style.opacity = "0";
+      lamHost.classList.add("snap-out"); canvas.classList.add("snap-out");
+      lamHost.style.opacity = "0"; canvas.style.opacity = "0";
       chatWrap.classList.add("instant");
       chatWrap.style.opacity = "1";
       liveDot.classList.remove("haunt");
     } else {
-      canvas.classList.remove("snap-out");
-      canvas.style.opacity = "1";
+      lamHost.classList.remove("snap-out"); canvas.classList.remove("snap-out");
+      lamHost.style.opacity = "1"; canvas.style.opacity = "1";
       chatWrap.classList.remove("instant");
       chatWrap.style.opacity = "0.52";
       liveDot.classList.add("haunt");
@@ -504,168 +392,72 @@
   snapToChat(false);
 
   function resize() {
-    const w = Math.max(180, window.innerWidth);
-    const h = Math.max(320, window.innerHeight);
-    renderer.setSize(w, h, false);
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
-    const rw = Math.round(w * Math.min(window.devicePixelRatio || 1, 1.4));
-    const rh = Math.round(h * Math.min(window.devicePixelRatio || 1, 1.4));
-    rt.setSize(rw, rh);
-    postUniforms.uRes.value.set(rw, rh);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.4);
+    const w = Math.max(180, Math.round(window.innerWidth * dpr));
+    const h = Math.max(320, Math.round(window.innerHeight * dpr));
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   }
   window.addEventListener("resize", resize);
   resize();
 
-  function animate(nowMs) {
-    requestAnimationFrame(animate);
-    if (paused || snapActive || document.hidden) return;
+  function renderLoop(nowMs) {
+    requestAnimationFrame(renderLoop);
+    if (snapActive || document.hidden || !gl || !prog) return;
     if (nowMs - lastTick < 40) return; // Locked 24 FPS cinema cap -> 0% GPU idle!
     const dt = Math.min(0.06, (nowMs - (lastTick || nowMs)) * 0.001) || 0.041;
     lastTick = nowMs;
     elapsed += dt;
     frameCount++;
 
+    stepExpression(dt);
     chatPulse = Math.max(0.0, chatPulse - dt * 1.5);
-    chatOledLight.intensity = chatPulse * 1.35;
-    postUniforms.uChatPulse.value = chatPulse;
-    postUniforms.uTime.value = elapsed;
     subFlash = Math.max(0.0, subFlash - dt * 6.0);
-    postUniforms.uSubFlash.value = subFlash;
 
-    // 1. Head Motion & Breathing (drives real damped-spring hair physics!)
-    let targetYaw = Math.sin(elapsed * 0.55) * 0.065;
-    let targetPitch = Math.sin(elapsed * 0.38 + 0.7) * 0.032;
-    let targetRoll = Math.sin(elapsed * 0.44 + 1.4) * 0.055;
-    let targetCamZ = 0.72;
-    let targetDoorX = -0.58;
-    let uncannyVal = 0.0;
+    if (!lamCanvas) lamCanvas = lamHost.querySelector("canvas");
+    if (!lamCanvas || lamCanvas.width === 0) return;
 
-    if (actingMode === "two_faced_pivot") {
-      const cyc = elapsed % 6.0;
-      const smile = cyc < 3.2 ? Math.sin(Math.min(1.0, cyc / 0.8) * Math.PI * 0.5) * 0.65 : Math.max(0.0, 1.0 - (cyc - 3.2) * 3.0) * 0.65;
-      setMorph("mouthSmile_L", smile); setMorph("mouthSmile_R", smile * 0.94);
-      setMorph("cheekSquint_L", smile * 0.78); setMorph("cheekSquint_R", smile * 0.75);
-      setMorph("eyeSquint_L", smile * 0.48); setMorph("eyeSquint_R", smile * 0.45);
-      setMorph("eyeWide_L", cyc >= 3.2 ? 0.12 : 0.0); setMorph("eyeWide_R", cyc >= 3.2 ? 0.12 : 0.0);
-      setMorph("jawOpen", smile * 0.12);
-    } else if (actingMode === "doorway_peer") {
-      targetDoorX = -0.25;
-      targetYaw = 0.12 + Math.sin(elapsed * 0.5) * 0.04;
-      targetRoll = -0.06;
-      setMorph("mouthSmile_L", 0.08); setMorph("mouthSmile_R", 0.05);
-      setMorph("cheekSquint_L", 0.0); setMorph("cheekSquint_R", 0.0);
-      setMorph("eyeSquint_L", 0.0); setMorph("eyeSquint_R", 0.0);
-      setMorph("eyeWide_L", 0.06); setMorph("eyeWide_R", 0.06);
-      setMorph("jawOpen", 0.0);
-    } else if (actingMode === "reading_chat") {
-      targetPitch = 0.075 + Math.sin(elapsed * 0.7) * 0.02;
-      targetGazeY = 0.45;
-      targetGazeX = Math.sin(elapsed * 1.9) * 0.28;
-      setMorph("mouthSmile_L", 0.18); setMorph("mouthSmile_R", 0.14);
-      setMorph("cheekSquint_L", 0.12); setMorph("cheekSquint_R", 0.10);
-      setMorph("eyeSquint_L", 0.0); setMorph("eyeSquint_R", 0.0);
-      setMorph("eyeWide_L", 0.0); setMorph("eyeWide_R", 0.0);
-      setMorph("jawOpen", 0.04);
-    } else if (actingMode === "obsession_uncanny") {
-      // Lightly cursed Obsession 3:45 AM peak: hollow non-Duchenne smile + wide unblinking eyes + slow creep in
-      targetYaw = Math.sin(elapsed * 0.25) * 0.02;
-      targetRoll = 0.085; // Subtle Kubrick/Obsession head tilt so hair drapes over one shoulder!
-      targetCamZ = 0.65 - 0.04 * (0.5 + 0.5 * Math.sin(elapsed * 0.35));
-      uncannyVal = 0.78;
-      setMorph("mouthSmile_L", 0.30); setMorph("mouthSmile_R", 0.27);
-      setMorph("cheekSquint_L", 0.0); setMorph("cheekSquint_R", 0.0);
-      setMorph("eyeSquint_L", 0.0); setMorph("eyeSquint_R", 0.0);
-      setMorph("eyeWide_L", 0.16); setMorph("eyeWide_R", 0.16);
-      setMorph("browInnerUp_L", 0.10); setMorph("browInnerUp_R", 0.08);
-      setMorph("jawOpen", 0.02);
-    } else {
-      // natural_watch (default relatable human breathing + subtle watchfulness)
-      setMorph("mouthSmile_L", 0.04); setMorph("mouthSmile_R", 0.03);
-      setMorph("cheekSquint_L", 0.0); setMorph("cheekSquint_R", 0.0);
-      setMorph("eyeSquint_L", 0.04); setMorph("eyeSquint_R", 0.04);
-      setMorph("eyeWide_L", 0.0); setMorph("eyeWide_R", 0.0);
-      setMorph("browInnerUp_L", 0.0); setMorph("browInnerUp_R", 0.0);
-      setMorph("jawOpen", 0.02);
-    }
+    // Apply real-time cinema grade & horror contrast directly on LAM's WebGL canvas
+    const lutId = lutOverride === "auto" ? curRig.lut : Number(lutOverride);
+    const sat = curRig.mono > 0.1 || lutId === 1 ? 0.15 : (lutId === 7 ? 0.55 : (1.0 - postCfg.uncanny * 0.28));
+    const con = 1.02 + postCfg.crush * 0.28 + postCfg.uncanny * 0.24;
+    const bri = (0.86 + postCfg.keyMult * 0.18) * (1.0 - postCfg.flicker * 0.08);
+    const hue = (curRig.mono > 0.1 || lutId === 1) ? "sepia(0.85) hue-rotate(72deg)" : (lutId === 3 ? "sepia(0.28)" : (lutId === 2 ? "hue-rotate(-8deg)" : ""));
+    lamHost.style.filter = `brightness(${bri.toFixed(2)}) contrast(${con.toFixed(2)}) saturate(${sat.toFixed(2)}) ${hue}`;
+    lamHost.style.transform = actingMode === "obsession_uncanny" ? `scale(${(1.42 + 0.08 * (0.5 + 0.5 * Math.sin(elapsed * 0.4))).toFixed(3)})` : "scale(1.36)";
 
-    postUniforms.uUncanny.value = uncannyOverride !== null ? uncannyOverride : uncannyVal;
-
-    // Smooth camera & doorway prop
-    camera.position.z += (targetCamZ - camera.position.z) * 0.06;
-    doorProp.position.x += (targetDoorX - doorProp.position.x) * 0.08;
-
-    // Smooth head rotation
-    nikkiPivot.rotation.y += (targetYaw - nikkiPivot.rotation.y) * 0.10;
-    nikkiPivot.rotation.x += (targetPitch - nikkiPivot.rotation.x) * 0.10;
-    nikkiPivot.rotation.z += (targetRoll - nikkiPivot.rotation.z) * 0.10;
-    nikkiPivot.position.y = Math.sin(elapsed * 1.45) * 0.0022;
-
-    // 2. Damped-Spring Secondary Hair Physics (reacts to head angular velocity + ambient room draft)
-    const dYaw = (nikkiPivot.rotation.y - prevYaw) / dt;
-    const dPitch = (nikkiPivot.rotation.x - prevPitch) / dt;
-    const dRoll = (nikkiPivot.rotation.z - prevRoll) / dt;
-    prevYaw = nikkiPivot.rotation.y; prevPitch = nikkiPivot.rotation.x; prevRoll = nikkiPivot.rotation.z;
-
-    const kSpring = 46.0, cDamp = 6.2;
-    const forceX = -dYaw * 0.24 - dRoll * 0.20 + Math.sin(elapsed * 1.1) * 0.08 - kSpring * hairLagX - cDamp * hairVelX;
-    const forceY =  dPitch * 0.14 - kSpring * hairLagY - cDamp * hairVelY;
-    const forceZ =  Math.abs(dYaw) * 0.08 + Math.cos(elapsed * 0.9) * 0.06 - kSpring * hairLagZ - cDamp * hairVelZ;
-    hairVelX += forceX * dt; hairLagX = Math.max(-0.45, Math.min(0.45, hairLagX + hairVelX * dt));
-    hairVelY += forceY * dt; hairLagY = Math.max(-0.25, Math.min(0.25, hairLagY + hairVelY * dt));
-    hairVelZ += forceZ * dt; hairLagZ = Math.max(-0.35, Math.min(0.35, hairLagZ + hairVelZ * dt));
-
-    hairUniforms.uHairTime.value = elapsed;
-    hairUniforms.uHairLag.value.set(hairLagX, hairLagY, hairLagZ);
-    hairUniforms.uHeadRoll.value = nikkiPivot.rotation.z;
-
-    // 3. Natural Blinking (suppressed in obsession_uncanny!) & Eye Micro-Saccades
-    if (actingMode !== "obsession_uncanny") {
-      blinkTimer -= dt;
-      if (blinkTimer <= 0) {
-        blinkAmt = 1.0;
-        blinkTimer = 2.4 + Math.random() * 2.8;
-      }
-      blinkAmt = Math.max(0.0, blinkAmt - dt * 7.5);
-    } else {
-      blinkAmt = 0.0;
-    }
-    setMorph("eyeBlink_L", blinkAmt);
-    setMorph("eyeBlink_R", blinkAmt * 0.96);
-
-    if (actingMode !== "reading_chat") {
-      saccadeTimer -= dt;
-      if (saccadeTimer <= 0) {
-        targetGazeX = (Math.random() - 0.5) * 0.12;
-        targetGazeY = (Math.random() - 0.5) * 0.08;
-        saccadeTimer = 1.1 + Math.random() * 1.8;
-      }
-    }
-    gazeX += (targetGazeX - gazeX) * 0.25;
-    gazeY += (targetGazeY - gazeY) * 0.25;
-    setMorph("eyeLookIn_L",  Math.max(0, -gazeX));
-    setMorph("eyeLookOut_L", Math.max(0,  gazeX));
-    setMorph("eyeLookOut_R", Math.max(0, -gazeX));
-    setMorph("eyeLookIn_R",  Math.max(0,  gazeX));
-    setMorph("eyeLookDown_L", Math.max(0, gazeY));
-    setMorph("eyeLookDown_R", Math.max(0, gazeY));
-    setMorph("eyeLookUp_L", Math.max(0, -gazeY));
-    setMorph("eyeLookUp_R", Math.max(0, -gazeY));
-
-    // Shutter-Drag Cadence (12 / 8 fps) skips updating 3D RenderTarget on held frames!
-    const stepHold = shutterMode === "8" ? 3 : (shutterMode === "12" ? 2 : 1);
-    if (stepHold === 1 || (frameCount % stepHold) === 0) {
-      renderer.setRenderTarget(rt);
-      renderer.render(scene, camera);
-    }
-    renderer.setRenderTarget(null);
-    renderer.render(postScene, postCam);
+    resize();
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(prog);
+    gl.uniform1f(u.uTime, elapsed);
+    gl.uniform1f(u.uGrain, postCfg.grain);
+    gl.uniform1f(u.uVhs, postCfg.vhs);
+    gl.uniform1f(u.uFlicker, postCfg.flicker);
+    gl.uniform1f(u.uRain, postCfg.rain);
+    gl.uniform1f(u.uHalation, postCfg.hal);
+    gl.uniform1f(u.uCrush, postCfg.crush);
+    gl.uniform1f(u.uUncanny, postCfg.uncanny);
+    gl.uniform1f(u.uPulse, chatPulse);
+    gl.uniform1f(u.uSubFlash, subFlash);
+    gl.uniform1f(u.uSlit, actingMode === "doorway_peer" ? 1.0 : curRig.slit);
+    gl.uniform1f(u.uMono, curRig.mono);
+    gl.uniform3f(u.uKeyCol, curRig.key[0] * postCfg.keyMult, curRig.key[1] * postCfg.keyMult, curRig.key[2] * postCfg.keyMult);
+    gl.uniform3f(u.uRimCol, curRig.rim[0], curRig.rim[1], curRig.rim[2]);
+    gl.uniform1i(u.uLut, lutId);
+    gl.uniform2f(u.uRes, canvas.width, canvas.height);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
-  requestAnimationFrame(animate);
+  requestAnimationFrame(renderLoop);
 
-  // =========================================================================
-  // 5. MESSAGE BRIDGE (DOCS/INDEX.HTML) + LIVE OBS PLUGIN /API/STATE POLLING
-  // =========================================================================
+  function applyRig(rigId) {
+    curRig = RIGS[rigId] || RIGS.bedroom_345am;
+    postCfg.flicker = curRig.flicker;
+    postCfg.crush = curRig.crush;
+  }
+
   window.addEventListener("message", (ev) => {
     const d = ev.data || {};
     if (d.type === "setActing" && d.mode) {
@@ -676,19 +468,14 @@
       applyRig(d.rig === "auto" ? "bedroom_345am" : d.rig);
     } else if (d.type === "setFx" && d.fx) {
       const f = d.fx;
-      if (f.hairFlow !== undefined) hairUniforms.uHairFlow.value = f.hairFlow;
-      if (f.keyMult !== undefined) { keyMult = f.keyMult; applyRig(rigOverride === "auto" ? "bedroom_345am" : rigOverride); }
-      if (f.vhs !== undefined) postUniforms.uVhs.value = f.vhs;
-      if (f.grain !== undefined) postUniforms.uGrain.value = f.grain;
-      if (f.halation !== undefined) postUniforms.uHalation.value = f.halation;
-      if (f.rain !== undefined) postUniforms.uRain.value = f.rain;
-      if (f.crush !== undefined) postUniforms.uCrush.value = f.crush;
+      if (f.keyMult !== undefined) postCfg.keyMult = f.keyMult;
+      if (f.vhs !== undefined) postCfg.vhs = f.vhs;
+      if (f.grain !== undefined) postCfg.grain = f.grain;
+      if (f.halation !== undefined) postCfg.hal = f.halation;
+      if (f.rain !== undefined) postCfg.rain = f.rain;
+      if (f.crush !== undefined) postCfg.crush = f.crush;
       if (f.uncanny !== undefined) uncannyOverride = f.uncanny;
-      if (f.lut !== undefined) {
-        lutOverride = f.lut;
-        if (f.lut !== "auto") postUniforms.uLut.value = Number(f.lut);
-        else applyRig(rigOverride === "auto" ? "bedroom_345am" : rigOverride);
-      }
+      if (f.lut !== undefined) lutOverride = f.lut;
       if (f.shutter !== undefined) shutterMode = f.shutter;
     } else if (d.type === "triggerFlash") {
       subFlash = 1.0;
@@ -698,14 +485,13 @@
     } else if (d.type === "resume3d") {
       snapToChat(false);
     } else if (d.type === "reset") {
-      actingMode = "natural_watch"; rigOverride = "auto"; lutOverride = "auto"; shutterMode = "auto";
-      keyMult = 1.0; uncannyOverride = null; hairUniforms.uHairFlow.value = 1.0;
+      actingMode = "natural_watch"; rigOverride = "bedroom_345am"; lutOverride = "auto"; shutterMode = "auto";
+      postCfg.keyMult = 1.0; uncannyOverride = null;
       applyRig("bedroom_345am");
       snapToChat(false);
     }
   });
 
-  // When hosted inside OBS by cursed_phone_director.py, poll /api/state automatically
   const isLocalServer = location.port && location.hostname === "127.0.0.1" && location.pathname === "/live3d";
   if (isLocalServer) {
     const ACT_MODES = ["natural_watch", "reading_chat", "doorway_peer", "two_faced_pivot", "obsession_uncanny"];
@@ -732,13 +518,16 @@
 
   window.__live3dOverlay = {
     getState: () => ({
-      loaded: !!faceMesh,
-      morphCount: Object.keys(morphDict).length,
+      loaded: !!(lamCanvas && lamCanvas.width > 0),
+      lamLoadPct,
+      hasViewer: !!(lamRenderer && lamRenderer.viewer),
+      consecutiveFrames: lamRenderer && lamRenderer.viewer ? lamRenderer.viewer.consecutiveRenderFrames : -1,
+      morphCount: ARKIT_NAMES.length,
       actingMode,
+      lamState,
       frames: frameCount,
-      hairLag: [hairLagX, hairLagY, hairLagZ],
-      hairFlow: hairUniforms.uHairFlow.value,
       snapActive,
+      engine: "LAM_GaussianSplat",
     }),
   };
 })();

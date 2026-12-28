@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
-<title>Cursed Phone Director v3 — Live 3D Nikki + WebGL2 OBS Plugin</title>
+<title>Cursed Phone Director v3 — LAM 3D Gaussian Avatar + OBS Plugin</title>
 <style>
   :root {
     color-scheme: dark;
@@ -227,7 +227,7 @@
     <section>
       <h1>Live 3D character.<br>Clean Twitch chat first.</h1>
       <p class="lead">
-        Drop-in OBS Python script driving a real-time 55-FACS 3D character (<code>nikki_live.glb</code>) with damped-spring flowing hair physics, 3D practical lighting rigs, and WebGL2 horror post-FX. Snaps to clean chat in 0&nbsp;ms.
+        Drop-in OBS Python script driving a real-time <strong>SIGGRAPH LAM 3D Gaussian Splatting</strong> avatar (<code>lam_avatar.zip</code>, 4.1&nbsp;MB · 52 ARKit blendshapes) through our WebGL2 horror post pipeline. Snaps to clean chat in 0&nbsp;ms.
       </p>
 
       <div class="cta-row">
@@ -248,7 +248,7 @@
 
       <div class="rack" aria-label="Live 3D Character & Horror Post Controls">
         <div class="rack-top">
-          <span class="rack-title">Live 3D Nikki + Flowing Hair + Horror FX</span>
+          <span class="rack-title">Live 3D Gaussian Avatar (52 ARKit) + Horror FX</span>
           <div class="rack-btns">
             <button type="button" class="btn primary" id="nextBehBtn">Next Behavior</button>
             <button type="button" id="pivotBtn">Two-Faced Pivot</button>
@@ -316,7 +316,7 @@
           <div class="sl-item"><label for="fxUncanny">Uncanny</label><input id="fxUncanny" type="range" min="0" max="1" step="0.01" value="0.00"><span class="sl-val" id="vUncanny">0.00</span></div>
         </div>
 
-        <div class="status-line" id="statusLine" aria-live="polite">Loading live 3D Nikki (nikki_live.glb · 55 FACS morphs + flowing hair)…</div>
+        <div class="status-line" id="statusLine" aria-live="polite">Loading LAM 3D Gaussian Splatting avatar (lam_avatar.zip · 52 ARKit blendshapes)…</div>
       </div>
     </section>
 
@@ -324,7 +324,7 @@
       <div class="phone">
         <iframe id="overlayFrame" src="live3d.html" title="Cursed Phone Director v3 Live 3D Character Overlay"></iframe>
       </div>
-      <div class="ep-meta" id="epMeta">nikki_live.glb · 3D Hair Physics ON · bedroom_345am</div>
+      <div class="ep-meta" id="epMeta">lam_avatar.zip · LAM 3D Gaussian Splat · bedroom_345am</div>
     </section>
   </div>
 </main>
@@ -355,7 +355,7 @@
 
   window.addEventListener("message", (ev) => {
     if (ev.data && ev.data.type === "live3dReady") {
-      statusEl.textContent = `Live 3D Nikki active (${ev.data.morphCount} FACS morphs + damped-spring flowing hair).`;
+      statusEl.textContent = `LAM 3D Gaussian Avatar active (${ev.data.morphCount} ARKit blendshapes + WebGL2 horror post).`;
     }
   });
 
