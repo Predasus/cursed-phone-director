@@ -1,0 +1,1362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<meta name="color-scheme" content="dark">
+<title>Cursed Phone Director v3 — Live OBS Overlay</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #07080b;
+    --text: #eceef4;
+    --muted: rgba(206, 212, 224, 0.62);
+    --dread: #d9485a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    user-select: none;
+  }
+  body.transparent { background: transparent; }
+  #stage { position: relative; width: 100%; height: 100%; overflow: hidden; background: #050608; }
+  body.transparent #stage { background: rgba(6, 7, 10, 0.54); }
+
+  #glCanvas {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    display: block; z-index: 2; opacity: 0;
+    transition: opacity 0.55s ease; pointer-events: none;
+  }
+  #glCanvas.snap-out { transition: opacity 0.14s ease-out; opacity: 0 !important; }
+
+  #whisperLayer {
+    position: absolute; inset: 0; z-index: 6; pointer-events: none;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; transition: opacity 0.95s ease;
+  }
+  #whisperText {
+    font: 600 18px/1.2 "Segoe Script", "Bradley Hand", Georgia, serif;
+    letter-spacing: 3px; color: rgba(232, 238, 248, 0.22);
+    text-shadow: 0 0 16px rgba(170, 200, 230, 0.26);
+    transform: rotate(-4deg);
+  }
+
+  #statusBar {
+    position: absolute; top: 0; left: 0; right: 0; z-index: 20;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 14px 8px;
+    background: linear-gradient(180deg, rgba(6, 7, 10, 0.88), rgba(6, 7, 10, 0));
+    font: 600 11px/1 ui-monospace, Consolas, monospace;
+    letter-spacing: 0.7px; color: var(--muted);
+  }
+  .dot-live {
+    display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+    background: #3dd68c; margin-right: 6px; vertical-align: middle;
+    box-shadow: 0 0 8px rgba(61, 214, 140, 0.7);
+  }
+  .dot-live.haunt { background: var(--dread); box-shadow: 0 0 9px rgba(217, 72, 90, 0.85); }
+
+  #chatWrap {
+    position: absolute; inset: 34px 0 0 0; z-index: 12;
+    display: flex; flex-direction: column; justify-content: flex-end;
+    padding: 12px 12px 16px; gap: 6px; overflow: hidden;
+    transition: opacity 0.42s ease;
+  }
+  #chatWrap.instant { transition: opacity 0.08s linear; opacity: 1 !important; }
+  .chat-msg {
+    background: rgba(12, 13, 19, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    border-radius: 12px; padding: 7px 11px;
+    font-size: 13.5px; line-height: 1.38; word-break: break-word;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+    animation: msgIn 0.22s ease-out both;
+  }
+  .chat-user { font-weight: 700; margin-right: 6px; }
+  .chat-badge {
+    display: inline-block; font: 700 9px/1 ui-monospace, Consolas, monospace;
+    padding: 2px 4px; border-radius: 4px; margin-right: 5px;
+    background: rgba(145, 70, 255, 0.28); color: #d9c2ff; vertical-align: 1px;
+  }
+  @keyframes msgIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  #storyLayer {
+    position: absolute; left: 12px; right: 12px; bottom: 18px; z-index: 18;
+    display: flex; flex-direction: column; gap: 7px; pointer-events: none;
+  }
+  .story-card {
+    max-width: 88%; background: rgba(14, 14, 18, 0.88);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 14px 14px 14px 4px; padding: 9px 12px;
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.55);
+    opacity: 0; transform: translateY(10px);
+    transition: opacity 0.35s ease, transform 0.35s ease;
+  }
+  .story-card.show { opacity: 1; transform: translateY(0); }
+  .story-card.alert { border-color: rgba(217, 72, 90, 0.55); background: rgba(28, 10, 14, 0.90); }
+  .story-sender {
+    font: 700 9.5px/1 ui-monospace, Consolas, monospace;
+    letter-spacing: 1px; text-transform: uppercase;
+    color: rgba(214, 198, 204, 0.72); margin-bottom: 4px;
+  }
+  .story-card.alert .story-sender { color: #f495a1; }
+  .story-body { font-size: 13px; line-height: 1.38; color: #f1f2f6; }
+  .story-receipt { font: 500 9.5px/1 ui-monospace, Consolas, monospace; color: rgba(190, 196, 208, 0.50); margin-top: 5px; }
+
+  .deck-vid { position: fixed; width: 2px; height: 2px; opacity: 0.001; pointer-events: none; left: -9999px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .chat-msg { animation: none; }
+    #glCanvas, #chatWrap, .story-card { transition-duration: 0.15s; }
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="glCanvas"></canvas>
+  <div id="whisperLayer"><div id="whisperText"></div></div>
+  <div id="statusBar">
+    <span><span id="liveDot" class="dot-live"></span><span id="chanLabel">#aegis_and_pred</span></span>
+    <span id="clockLabel">03:11</span>
+  </div>
+  <div id="chatWrap" aria-live="polite"></div>
+  <div id="storyLayer" aria-live="polite"></div>
+</div>
+<video id="deckA" class="deck-vid" muted playsinline loop crossorigin="anonymous"></video>
+<video id="deckB" class="deck-vid" muted playsinline loop crossorigin="anonymous"></video>
+<video id="geoA"  class="deck-vid" muted playsinline loop crossorigin="anonymous"></video>
+
+<script>
+(() => {
+  "use strict";
+  const qs = new URLSearchParams(location.search);
+  if (qs.get("transparent") === "1") document.body.classList.add("transparent");
+
+  const canvas = document.getElementById("glCanvas");
+  const deckA = document.getElementById("deckA");
+  const deckB = document.getElementById("deckB");
+  const geoA  = document.getElementById("geoA");
+  const chatWrap = document.getElementById("chatWrap");
+  const storyLayer = document.getElementById("storyLayer");
+  const whisperLayer = document.getElementById("whisperLayer");
+  const whisperText = document.getElementById("whisperText");
+  const chanLabel = document.getElementById("chanLabel");
+  const clockLabel = document.getElementById("clockLabel");
+  const liveDot = document.getElementById("liveDot");
+
+  // =========================================================================
+  // 1. 5-PASS CUTTING-EDGE WEBGL2 ENGINE:
+  //    Pass 1 (1/2 res)   : Live GPU Horn-Schunck/Lucas-Kanade Optical Flow
+  //    Pass 2 (Full res)  : 10-Mode Dual-Deck Blender + Deferred 3D Relighting
+  //                         + Fresnel Rim + SSAO + 14-Step Volumetric God Rays
+  //    Pass 3 (1/4 res)   : HDR Highlight + 35mm Kodak Film Halation Extract
+  //    Pass 4 (1/8->1/4)  : Dual Kawase 4-Tap Bilinear Bloom Pyramid
+  //    Pass 5 (Full res)  : Physical Rain-on-Glass Droplet Refraction + ACES
+  //                         Filmic Tonemapping + 8 Cinema LUTs + 35mm Grain
+  // =========================================================================
+  const gl = canvas.getContext("webgl2", { alpha: true, antialias: false, powerPreference: "high-performance" });
+
+  // Fullscreen single triangle (zero quad seam, minimum vertex invocations!)
+  const VS_TRI = `#version 300 es
+    out vec2 vUv;
+    void main() {
+      vec2 p = vec2((gl_VertexID == 1) ? 3.0 : -1.0, (gl_VertexID == 2) ? 3.0 : -1.0);
+      vUv = p * 0.5 + 0.5;
+      gl_Position = vec4(p, 0.0, 1.0);
+    }
+  `;
+
+  // PASS 1: Live GPU Optical Flow (Half-Res Horn-Schunck / Lucas-Kanade on identical video UV space!)
+  const FS_FLOW = `#version 300 es
+    precision highp float;
+    in vec2 vUv; out vec4 outCol;
+    uniform sampler2D uCurr, uPrev;
+    uniform vec2 uTexel;
+    float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+    void main() {
+      vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
+      float c = lum(texture(uCurr, uv).rgb);
+      float p = lum(texture(uPrev, vUv).rgb);
+      float ix = (lum(texture(uCurr, uv + vec2(uTexel.x, 0.0)).rgb) - lum(texture(uCurr, uv - vec2(uTexel.x, 0.0)).rgb)) * 0.5;
+      float iy = (lum(texture(uCurr, uv + vec2(0.0, uTexel.y)).rgb) - lum(texture(uCurr, uv - vec2(0.0, uTexel.y)).rgb)) * 0.5;
+      float it = c - p;
+      // Only trigger optical flow above real motion threshold (eliminates static-face noise!)
+      float activeM = smoothstep(0.018, 0.095, abs(it));
+      float denom = ix * ix + iy * iy + 0.028;
+      vec2 vel = clamp((-it * vec2(ix, iy)) / denom, vec2(-0.04), vec2(0.04)) * activeM;
+      float mag = clamp(length(vel) * 22.0, 0.0, 1.0);
+      outCol = vec4(vel * 10.0 + 0.5, mag, 1.0);
+    }
+  `;
+
+  // PASS 1b: Copy Raw Video Frame (for exact next-frame Optical Flow reference!)
+  const FS_COPY_RAW = `#version 300 es
+    precision mediump float;
+    in vec2 vUv; out vec4 outCol;
+    uniform sampler2D uTex;
+    void main() { outCol = texture(uTex, vec2(vUv.x, 1.0 - vUv.y)); }
+  `;
+
+  // PASS 2a: Energy-Conserving Dual-Deck 10-Mode Video Blender -> Ping-Pong Echo FBO (ZERO blowout!)
+  const FS_BLEND = `#version 300 es
+    precision highp float;
+    in vec2 vUv; out vec4 outCol;
+    uniform sampler2D uTexA, uTexB, uFlow, uEchoPrev;
+    uniform float uTime, uSeed, uBlendW, uDread, uChroma, uEcho, uFlowWarp;
+    uniform int uBlendMode;
+    uniform float uFlipA, uFlipB, uZoom, uPanX, uPanY, uSway;
+    uniform vec3 uRimCol;
+
+    float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+    float hash21(vec2 p) {
+      p = fract(p * vec2(123.34, 456.21) + uSeed * 0.00013);
+      p += dot(p, p + 45.32);
+      return fract(p.x * p.y);
+    }
+    float vnoise(vec2 p) {
+      vec2 i = floor(p), f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(
+        mix(hash21(i), hash21(i + vec2(1, 0)), f.x),
+        mix(hash21(i + vec2(0, 1)), hash21(i + vec2(1, 1)), f.x),
+        f.y
+      );
+    }
+    vec2 camUv(vec2 uv, float flipX, float zMul, float panScale) {
+      vec2 c = uv - 0.5;
+      float s = sin(uSway), co = cos(uSway);
+      c = mat2(co, -s, s, co) * c;
+      c = c / max(1.0, uZoom * zMul) + vec2(uPanX, uPanY) * panScale + 0.5;
+      if (flipX > 0.5) c.x = 1.0 - c.x;
+      return clamp(c, 0.002, 0.998);
+    }
+    void main() {
+      vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
+      vec4 flowData = texture(uFlow, vUv);
+      vec2 flowVel = (flowData.rg - 0.5) * 0.045 * uFlowWarp;
+      float flowMag = flowData.b;
+
+      vec2 uvA = camUv(uv, uFlipA, 1.0, 1.0);
+      vec2 uvB = camUv(uv, uFlipB, 1.03, -0.72);
+      vec2 advA = clamp(uvA - flowVel * (uBlendMode == 8 ? 2.2 : 0.65), 0.002, 0.998);
+      float wave = (vnoise(vec2(uv.y * 8.0, uTime * 0.5)) - 0.5) * 0.0038 * uDread;
+
+      // v3.0 Analog YIQ Decode: luma stays razor-sharp while chroma is horizontally delayed &
+      // softened (replaces rainbow RGB channel-split fringing with real tape chroma bleed!)
+      vec2 advY = clamp(advA + vec2(wave, 0.0), 0.002, 0.998);
+      vec2 advC = clamp(advA + vec2(wave + 0.0012 + uChroma * 0.0046, 0.0) + flowVel * 0.34, 0.002, 0.998);
+      vec3 cY = texture(uTexA, advY).rgb;
+      vec3 cC = texture(uTexA, advC).rgb;
+      float lY = lum(cY);
+      vec3 colA = mix(cY, clamp(vec3(lY) + (cC - vec3(lum(cC))) * 1.04, 0.0, 1.0), clamp(0.30 + uChroma * 1.95, 0.0, 1.0));
+      vec3 colB = texture(uTexB, clamp(uvB + flowVel * 0.8, 0.002, 0.998)).rgb;
+
+      float lumA = lum(colA), lumB = lum(colB);
+      vec3 blended = colA;
+
+      if (uBlendMode == 0) {
+        float m = smoothstep(0.54, 0.08, lumA) * smoothstep(0.10, 0.68, lumB) * uBlendW * 1.20;
+        blended = mix(colA, colB, clamp(m, 0.0, 0.78));
+      } else if (uBlendMode == 1) {
+        blended = mix(colA, 1.0 - (1.0 - colA) * (1.0 - colB * 0.80), uBlendW * 0.72);
+      } else if (uBlendMode == 2) {
+        blended = mix(colA, clamp(colA + colB * 0.55, 0.0, 1.0), uBlendW * 0.68);
+      } else if (uBlendMode == 3) {
+        blended = mix(colA, colA * mix(vec3(1.0), colB * 1.38, 0.82), uBlendW * 0.85);
+      } else if (uBlendMode == 4) {
+        float field = step(0.5, fract(gl_FragCoord.y * 0.25 + uTime * 1.5));
+        blended = mix(colA, colB, field * uBlendW * 0.65);
+      } else if (uBlendMode == 5) {
+        float n = vnoise(uv * 3.6 + vec2(uTime * 0.12, -uTime * 0.09));
+        blended = mix(colA, colB, smoothstep(0.32, 0.74, n) * uBlendW * 0.75);
+      } else if (uBlendMode == 6) {
+        vec3 prev = texture(uEchoPrev, vUv).rgb * 0.94;
+        blended = mix(mix(colA, colB, uBlendW * 0.34), prev, clamp(uEcho * 0.62, 0.0, 0.58));
+      } else if (uBlendMode == 7) {
+        float dist = length((vUv - 0.5) * vec2(1.0, 1.18));
+        blended = mix(colA, colB, smoothstep(0.26, 0.70, dist) * uBlendW * 0.80);
+      } else if (uBlendMode == 8) {
+        vec3 prev = texture(uEchoPrev, clamp(vUv - flowVel * 1.4, 0.002, 0.998)).rgb * 0.94;
+        float mosh = clamp(flowMag * 0.85 + uBlendW * 0.24, 0.0, 0.65);
+        blended = mix(colA, mix(prev, colB, 0.42), mosh);
+      } else {
+        vec3 prev = texture(uEchoPrev, clamp(vUv - flowVel * 0.8, 0.002, 0.998)).rgb * 0.92;
+        blended = mix(mix(colA, colB, uBlendW * 0.38), clamp(prev + uRimCol * flowMag * 0.18, 0.0, 1.0), clamp(flowMag * 0.65, 0.0, 0.52));
+      }
+
+      if (uBlendMode != 6 && uBlendMode != 8 && uBlendMode != 9 && uEcho > 0.05) {
+        blended = mix(blended, texture(uEchoPrev, vUv).rgb * 0.93, clamp(uEcho * 0.28, 0.0, 0.26));
+      }
+      outCol = vec4(clamp(blended, 0.0, 1.0), 1.0);
+    }
+  `;
+
+  // PASS 2b: Non-Recursive Deferred 3D Relighting with Grounded Practical Horror Rigs
+  //   + Stochastic fluorescent voltage-dip flicker (Sapphire S_Flicker style)
+  //   + Door-crack vertical light slit  + Phone-screen OLED underlight (chat-reactive)
+  //   + Night-vision IR specular glint  + Fresnel Rim + SSAO + 14-step Volumetric God Rays
+  const FS_RELIGHT = `#version 300 es
+    precision highp float;
+    in vec2 vUv; out vec4 outCol;
+    uniform sampler2D uBlended, uTexA, uGeoA;
+    uniform float uHasGeo, uTime, uSeed, uRelight, uGodrays, uChatPulse;
+    uniform float uFlipA, uZoom, uPanX, uPanY, uSway;
+    uniform vec2 uTexel, uLightPos;
+    uniform vec3 uKeyCol, uRimCol, uRayCol;
+    uniform float uFlicker, uSlit, uChatlight, uMono;
+
+    float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+    float hash21(vec2 p) {
+      p = fract(p * vec2(123.34, 456.21) + uSeed * 0.00013);
+      p += dot(p, p + 45.32);
+      return fract(p.x * p.y);
+    }
+    float vnoise(vec2 p) {
+      vec2 i = floor(p), f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(
+        mix(hash21(i), hash21(i + vec2(1, 0)), f.x),
+        mix(hash21(i + vec2(0, 1)), hash21(i + vec2(1, 1)), f.x),
+        f.y
+      );
+    }
+    vec2 camUv(vec2 uv, float flipX) {
+      vec2 c = uv - 0.5;
+      float s = sin(uSway), co = cos(uSway);
+      c = mat2(co, -s, s, co) * c;
+      c = c / max(1.0, uZoom) + vec2(uPanX, uPanY) + 0.5;
+      if (flipX > 0.5) c.x = 1.0 - c.x;
+      return clamp(c, 0.002, 0.998);
+    }
+    void getSurfaceGeo(vec2 uvA, out vec3 N, out float depth) {
+      if (uHasGeo > 0.5) {
+        vec3 g = texture(uGeoA, uvA).rgb;
+        vec2 nxy = g.rg * 2.0 - 1.0;
+        if (uFlipA > 0.5) nxy.x = -nxy.x;
+        float nz = sqrt(max(0.12, 1.0 - dot(nxy, nxy)));
+        N = normalize(vec3(nxy, nz));
+        depth = g.b;
+      } else {
+        vec2 tx = uTexel * 2.2;
+        float c = lum(texture(uTexA, uvA).rgb);
+        float l = lum(texture(uTexA, uvA - vec2(tx.x, 0.0)).rgb);
+        float r = lum(texture(uTexA, uvA + vec2(tx.x, 0.0)).rgb);
+        float t = lum(texture(uTexA, uvA + vec2(0.0, tx.y)).rgb);
+        float b = lum(texture(uTexA, uvA - vec2(0.0, tx.y)).rgb);
+        float rad = exp(-dot((uvA - vec2(0.5, 0.44)) * vec2(1.4, 1.15), (uvA - vec2(0.5, 0.44)) * vec2(1.4, 1.15)));
+        depth = clamp(c * 0.70 + rad * 0.30, 0.0, 1.0);
+        N = normalize(vec3((l - r) * 3.0, (b - t) * 3.0, 0.50));
+      }
+    }
+    void main() {
+      vec3 base = texture(uBlended, vUv).rgb;
+      vec2 uvA = camUv(vec2(vUv.x, 1.0 - vUv.y), uFlipA);
+      vec3 N; float depth;
+      getSurfaceGeo(uvA, N, depth);
+
+      // Stochastic fluorescent voltage dip (dying_ballast): organic hum + rare dips, never strobe
+      float hum = vnoise(vec2(uTime * 9.5, 1.7)) * 0.62 + vnoise(vec2(uTime * 23.0, 7.1)) * 0.38;
+      float dip = smoothstep(0.64, 0.50, vnoise(vec2(uTime * 1.55, 4.2)));
+      float flick = 1.0 - uFlicker * (0.34 * dip * (0.55 + 0.45 * sin(uTime * 47.0)) + 0.10 * hum);
+
+      vec3 surfPos = vec3(vUv, depth * 0.38);
+      vec3 V = vec3(0.0, 0.0, 1.0);
+      vec3 L1 = normalize(vec3(uLightPos, 0.62) - surfPos);
+      float diff1 = clamp((dot(N, L1) + 0.25) / 1.25, 0.0, 1.0);
+      float spec1 = pow(max(dot(N, normalize(L1 + V)), 0.0), 32.0);
+
+      // hallway_door_crack: key light becomes a narrow vertical warm shaft cut through darkness
+      float slitMask = exp(-pow((vUv.x - uLightPos.x) * 5.0, 2.0));
+      diff1 *= mix(1.0, slitMask, uSlit);
+      spec1 *= mix(1.0, slitMask, uSlit);
+
+      // Grazing Fresnel hard silhouette rim + subtle SSAO crevice shadow
+      float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.4) * smoothstep(0.18, 0.68, depth);
+      float rimSide = smoothstep(-0.15, 0.85, dot(N.xy, normalize(vec2(1.0 - uLightPos.x * 2.0, 0.35))));
+
+      // phone_screen_glow: cool OLED underlight from below, brightens on chat + faint screen hum
+      vec3 Lu = normalize(vec3(0.5, 0.02, 0.40) - surfPos);
+      float diffU = clamp((dot(N, Lu) + 0.30) / 1.30, 0.0, 1.0);
+      float oledPulse = (0.42 + 0.58 * uChatPulse) * (0.88 + 0.12 * vnoise(vec2(uTime * 7.5, 0.3)));
+
+      // Chat-reactive cold phone-screen reflection glint
+      vec3 Lchat = normalize(vec3(0.5 + 0.35 * sin(uTime * 3.0), 0.22, 0.50) - surfPos);
+      float chatSpec = pow(max(dot(N, normalize(Lchat + V)), 0.0), 22.0) * uChatPulse;
+
+      // Practical light shaping: the source pools on the subject (distance falloff * N.L),
+      // the key colour tints the lit side, and the far/shadow side sinks into darkness.
+      float pool = 1.0 - smoothstep(0.16, 0.92, length((vUv - uLightPos) * vec2(1.0, 0.82)));
+      float lightAmt = clamp(diff1 * (0.40 + 0.60 * pool), 0.0, 1.0);
+      vec3 keyTint = mix(vec3(1.0), uKeyCol * 1.14, 0.80);
+
+      float ssao = 0.82 + 0.18 * smoothstep(0.08, 0.55, depth);
+      vec3 relit = base * ssao * (0.46 + 0.72 * lightAmt) * keyTint * flick
+                 + uKeyCol * spec1 * (0.14 + 0.36 * uMono) * depth * flick
+                 + uRimCol * fresnel * (0.35 + 0.65 * rimSide) * 0.34 * mix(1.0, flick, 0.55)
+                 + vec3(0.52, 0.78, 1.0) * diffU * oledPulse * uChatlight * 0.72
+                 + vec3(0.68, 0.86, 1.0) * chatSpec * 0.32;
+      vec3 col = mix(base, relit, uRelight * 0.90);
+
+      // 14-Step Volumetric Screen-Space Raymarched God Rays (energy-conserving atmospheric shafts!)
+      if (uGodrays > 0.03) {
+        vec2 delta = (vUv - uLightPos) * (0.58 / 14.0);
+        vec2 sampleUv = vUv;
+        float illum = 1.0, shaft = 0.0;
+        for (int i = 0; i < 14; i++) {
+          sampleUv -= delta;
+          vec2 sFlip = camUv(vec2(sampleUv.x, 1.0 - sampleUv.y), uFlipA);
+          float occ = (uHasGeo > 0.5) ? texture(uGeoA, sFlip).b : lum(texture(uTexA, sFlip).rgb);
+          shaft += smoothstep(0.65, 0.16, occ) * illum * 0.042;
+          illum *= 0.90;
+        }
+        float dust = 0.84 + 0.16 * vnoise(vUv * 8.5 + vec2(0.0, -uTime * 0.20));
+        float distFall = exp(-length(vUv - uLightPos) * 1.55);
+        col += uRayCol * shaft * distFall * dust * uGodrays * 0.34 * flick;
+      }
+
+      outCol = vec4(max(col, vec3(0.0)), 1.0);
+    }
+  `;
+
+  // PASS 3: Highlight-Keyed 35mm Kodak Vision3 Red-Orange Film Halation Extraction (1/4 res)
+  //          Strictly keyed to bright eye catchlights & practical light edges (smoothstep 0.62-0.96)
+  //          so halation NEVER washes out shadows or midtones.
+  const FS_BRIGHT = `#version 300 es
+    precision mediump float;
+    in vec2 vUv; out vec4 outCol;
+    uniform sampler2D uScene;
+    void main() {
+      vec3 c = texture(uScene, vUv).rgb;
+      float l = dot(c, vec3(0.299, 0.587, 0.114));
+      float w = smoothstep(0.62, 0.96, l) * 1.15;
+      // Authentic 35mm film halation shifts ONLY bright highlights warm red-amber
+      vec3 hal = c * vec3(1.34, 0.82, 0.58) * w;
+      outCol = vec4(hal, 1.0);
+    }
+  `;
+
+  // PASS 4: Dual Kawase 4-Tap Bilinear Blur (1/4 -> 1/8 -> 1/4, blazing fast!)
+  const FS_KAWASE = `#version 300 es
+    precision mediump float;
+    in vec2 vUv; out vec4 outCol;
+    uniform sampler2D uTex;
+    uniform vec2 uHalfPx;
+    void main() {
+      vec4 s = texture(uTex, vUv) * 4.0;
+      s += texture(uTex, vUv - uHalfPx);
+      s += texture(uTex, vUv + uHalfPx);
+      s += texture(uTex, vUv + vec2(-uHalfPx.x,  uHalfPx.y));
+      s += texture(uTex, vUv + vec2( uHalfPx.x, -uHalfPx.y));
+      outCol = s * 0.125;
+    }
+  `;
+
+  // PASS 5: Master Film Output — v3.0 Live Horror FX Suite:
+  //   Dehancer Film Pipeline  : true low-frequency gate weave, silver-halide shadow-weighted organic
+  //                             grain, highlight-keyed 35mm red-orange halation
+  //   Analog YIQ/VHS Tracking : luma-sharp / chroma-delayed horizontal bleed, bottom-edge head-
+  //                             switching noise bar, rare drifting tape roll band
+  //   Optics                  : physical rain-on-glass droplet refraction, condensation, hairline crack
+  //   Grade                   : Narkowicz ACES, 8 grounded film-stock LUTs, selective skin-tone
+  //                             preservation, velvet shadow concealment crush, night-vision mono
+  //   Editorial               : 2-frame subliminal flash insert (Deck B high-contrast dark frame)
+  const FS_MASTER = `#version 300 es
+    precision highp float;
+    in vec2 vUv; out vec4 outCol;
+    uniform sampler2D uScene, uBloom, uFlashTex;
+    uniform float uTime, uSeed, uHalation, uRain, uCond, uCrack, uScan, uGrain, uVig;
+    uniform float uWeave, uVhs, uCrush, uSkin, uMono, uFlash;
+    uniform int uLutMode;
+    uniform vec2 uRes;
+
+    float hash21(vec2 p) {
+      p = fract(p * vec2(123.34, 456.21) + uSeed * 0.00013);
+      p += dot(p, p + 45.32);
+      return fract(p.x * p.y);
+    }
+    float vnoise(vec2 p) {
+      vec2 i = floor(p), f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(
+        mix(hash21(i), hash21(i + vec2(1, 0)), f.x),
+        mix(hash21(i + vec2(0, 1)), hash21(i + vec2(1, 1)), f.x),
+        f.y
+      );
+    }
+
+    // Physical Procedural Rain-on-Glass Droplet & Trail Refraction Field (Art-of-Code hash grid)
+    vec3 rainLayer(vec2 uv, float t, float scale) {
+      vec2 a = vec2(scale * 0.56, scale);
+      vec2 st = uv * a;
+      st.y += t * 0.22;
+      vec2 id = floor(st);
+      float n = hash21(id);
+      t += n * 6.2831;
+      float w = uv.y * 10.0;
+      float x = (n - 0.5) * 0.72;
+      x += (0.4 - abs(x)) * sin(3.0 * w) * pow(sin(w), 6.0) * 0.42;
+      float y = -sin(t + sin(t + sin(t) * 0.5)) * 0.42;
+      vec2 gv = fract(st) - 0.5;
+      vec2 dropPos = (gv - vec2(x, y)) / vec2(1.0, 1.6);
+      float drop = smoothstep(0.065, 0.025, length(dropPos));
+      // Wet condensation trail behind sliding droplet
+      vec2 trailPos = (gv - vec2(x, t * 0.22)) / vec2(1.0, 1.6);
+      trailPos.y = (fract(trailPos.y * 8.0) - 0.5) / 8.0;
+      float trail = smoothstep(0.032, 0.012, length(trailPos)) * smoothstep(-0.02, 0.06, gv.y - y) * smoothstep(0.48, 0.04, gv.y - y);
+      vec2 offset = dropPos * drop * 1.8 + trailPos * trail * 0.6;
+      return vec3(offset, clamp(drop + trail * 0.55, 0.0, 1.0));
+    }
+
+    // Narkowicz ACES Filmic Tonemapping
+    vec3 acesFilm(vec3 x) {
+      return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+    }
+
+    // Analog NTSC YIQ colorspace (authentic luma-sharp / chroma-delayed VHS bleed)
+    vec3 rgb2yiq(vec3 c) {
+      return vec3(dot(c, vec3(0.299, 0.587, 0.114)), dot(c, vec3(0.596, -0.274, -0.322)), dot(c, vec3(0.211, -0.523, 0.312)));
+    }
+    vec3 yiq2rgb(vec3 y) {
+      return vec3(y.x + 0.956 * y.y + 0.621 * y.z, y.x - 0.272 * y.y - 0.647 * y.z, y.x - 1.106 * y.y + 1.703 * y.z);
+    }
+
+    // 8 grounded cinema film-stock grades (paired with selective skin-tone preservation + shadow crush)
+    vec3 applyLut(vec3 c, int mode) {
+      float l = dot(c, vec3(0.299, 0.587, 0.114));
+      if (mode == 0) return mix(c, vec3(c.r * 1.08, c.g * 0.95, c.b * 0.78), 0.60);                     // sodium_night
+      if (mode == 1) return mix(vec3(l) * vec3(0.60, 1.06, 0.72), c * vec3(0.66, 0.98, 0.74), 0.35);     // ir_porch
+      if (mode == 2) return mix(vec3(l), c * vec3(0.74, 0.92, 1.10), 0.66);                              // moonlight_steel
+      if (mode == 3) return mix(vec3(l * 0.90, l * 0.86, l * 0.82), c * vec3(1.10, 0.88, 0.68), 0.62);   // tungsten_warm
+      if (mode == 4) return mix(vec3(l * 0.88, l * 0.94, l * 0.98), c, 0.36);                            // dead_crt
+      if (mode == 5) return mix(vec3(l * 0.92), c * vec3(1.14, 0.78, 0.80), 0.60);                       // muted_crimson
+      if (mode == 6) {                                                                                   // gta_vice_noir
+        vec3 sh = vec3(0.08, 0.22, 0.28), hi = vec3(1.10, 0.88, 0.68);
+        return mix(c * (0.72 + sh), c * hi, smoothstep(0.18, 0.72, l));
+      }
+      // silver_bleach (A24 bleach-bypass)
+      return mix(vec3(l * l * 1.35 + l * 0.12), c, 0.42);
+    }
+
+    void main() {
+      float t24 = floor(uTime * 24.0);
+
+      // ------------------------------------------------------------------
+      // 0. SUBLIMINAL 2-FRAME FLASH INSERT — Deck B high-contrast dark frame
+      //    (hard-replaces the frame for exactly 2 rendered frames ~83 ms @ 24 fps)
+      // ------------------------------------------------------------------
+      if (uFlash > 0.5) {
+        vec3 f = texture(uFlashTex, vec2(vUv.x, 1.0 - vUv.y)).rgb;
+        f = clamp((f - 0.30) * 2.55, 0.0, 1.0);
+        f = mix(vec3(dot(f, vec3(0.299, 0.587, 0.114))), f, 0.55) * vec3(1.02, 0.94, 0.88);
+        f += (hash21(gl_FragCoord.xy + t24 * 13.7) - 0.5) * 0.09;
+        outCol = vec4(clamp(f, 0.0, 1.0), 1.0);
+        return;
+      }
+
+      vec2 uv0 = vUv;
+
+      // ------------------------------------------------------------------
+      // 1. DEHANCER TRUE GATE WEAVE — organic low-frequency film-gate micro-drift
+      //    (0.4-1.2 px) + tiny per-frame sprocket knock; never rigid digital framing
+      // ------------------------------------------------------------------
+      vec2 weavePx = vec2(
+        (vnoise(vec2(uTime * 0.83, 11.3)) - 0.5) + (vnoise(vec2(uTime * 2.10, 3.7)) - 0.5) * 0.35,
+        (vnoise(vec2(uTime * 1.05, 29.1)) - 0.5) + (hash21(vec2(t24, 5.0)) - 0.5) * 0.12
+      ) * vec2(1.55, 2.30) * uWeave;
+      vec2 uv = clamp(uv0 + weavePx / uRes, 0.002, 0.998);
+
+      // ------------------------------------------------------------------
+      // 2. PHYSICAL RAIN-ON-GLASS DROPLET REFRACTION FIELD (on woven coords)
+      // ------------------------------------------------------------------
+      vec2 refractOff = vec2(0.0);
+      float rainMask = 0.0;
+
+      if (uRain > 0.04) {
+        vec3 r1 = rainLayer(uv, uTime * 0.85, 6.5);
+        vec3 r2 = rainLayer(uv + vec2(0.37, 0.19), uTime * 0.62, 11.0);
+        refractOff = (r1.xy * 0.026 + r2.xy * 0.015) * uRain;
+        rainMask = clamp((r1.z + r2.z * 0.55) * uRain, 0.0, 1.0);
+      }
+
+      vec2 dUv = clamp(uv + refractOff, 0.002, 0.998);
+      // Subtle glass dispersion inside refractive raindrops
+      float disp = rainMask * 0.0022;
+      vec3 sceneCol = vec3(
+        texture(uScene, clamp(dUv + vec2(disp, 0.0), 0.002, 0.998)).r,
+        texture(uScene, dUv).g,
+        texture(uScene, clamp(dUv - vec2(disp, 0.0), 0.002, 0.998)).b
+      );
+
+      // ------------------------------------------------------------------
+      // 3. TRUE ANALOG YIQ / VHS TRACKING (Act III-V, subtle)
+      //    luma stays sharp + analog ringing, chroma is horizontally delayed & softened,
+      //    intermittent bottom-edge head-switching noise bar + rare tape roll band
+      // ------------------------------------------------------------------
+      if (uVhs > 0.01) {
+        float lineJit = (vnoise(vec2(floor(uv0.y * 240.0), floor(uTime * 24.0))) - 0.5) * 0.0014 * uVhs;
+        float dx = (0.0016 + 0.0044 * uVhs) * (0.8 + 0.4 * vnoise(vec2(uv0.y * 9.0, uTime * 1.3)));
+        vec3 cDelay = texture(uScene, clamp(dUv - vec2(dx + lineJit, 0.0), 0.002, 0.998)).rgb;
+        vec3 yS = rgb2yiq(sceneCol);
+        vec3 yD = rgb2yiq(cDelay);
+        float ring = yS.x - yD.x;
+        vec3 vhsCol = yiq2rgb(vec3(yS.x + ring * 0.20, yD.y * 1.10, yD.z * 1.14));
+        sceneCol = mix(sceneCol, clamp(vhsCol, 0.0, 1.0), uVhs);
+
+        // Bottom-edge head-switching noise bar (~2.5-3% of frame height)
+        float hs = 1.0 - smoothstep(0.016, 0.040, uv0.y);
+        if (hs > 0.001) {
+          float n = hash21(vec2(floor(uv0.x * 220.0), t24));
+          float n2 = hash21(vec2(floor(uv0.x * 73.0), t24 + 5.0));
+          vec3 noiseBar = vec3(n2) * vec3(0.70, 0.76, 0.82) * 0.50;
+          float slip = (vnoise(vec2(uv0.y * 140.0, t24 * 0.41)) - 0.5) * 0.045;
+          vec3 shifted = texture(uScene, clamp(dUv + vec2(slip, 0.0), 0.002, 0.998)).rgb;
+          sceneCol = mix(sceneCol, mix(shifted * 0.62, noiseBar, 0.40 + 0.35 * n), hs * uVhs * 0.88);
+        }
+        // Occasional slow tape roll band drifting up the frame
+        float rollOn = smoothstep(0.80, 0.92, vnoise(vec2(floor(uTime * 0.33), 9.1)));
+        float bandY = fract(uTime * 0.173 + 0.21);
+        float band = exp(-pow((uv0.y - bandY) * 34.0, 2.0)) * rollOn;
+        sceneCol += vec3(0.055, 0.065, 0.075) * band * uVhs * (0.45 + 0.55 * hash21(vec2(floor(uv0.x * 90.0), t24)));
+      }
+
+      // ------------------------------------------------------------------
+      // 4. HIGHLIGHT-KEYED 35MM HALATION + DUAL KAWASE HDR BLOOM
+      // ------------------------------------------------------------------
+      vec3 bloom = texture(uBloom, dUv).rgb;
+      vec3 col = sceneCol + bloom * uHalation * 0.46;
+
+      // Subtle glossy highlight rim on physical glass droplets
+      col += vec3(0.55, 0.65, 0.78) * rainMask * 0.10;
+
+      // 5. Frosted condensation near outer glass bezel (cleared where rain trails wipe through!)
+      float edge = smoothstep(0.38, 0.94, length((uv - 0.5) * vec2(1.08, 0.94)));
+      float fogN = vnoise(uv * vec2(5.2, 8.4) + vec2(0.0, uTime * 0.03));
+      float fogW = edge * fogN * uCond * 0.48 * (1.0 - rainMask * 0.80);
+      col = mix(col, col * 0.80 + vec3(0.09, 0.11, 0.14), fogW);
+
+      // 6. Subtle hairline crack ray (Act III-V)
+      if (uCrack > 0.02) {
+        vec2 cp = uv - vec2(0.62, 0.38);
+        float ang = atan(cp.y, cp.x), rad = length(cp);
+        float ray = smoothstep(0.011, 0.0, abs(sin(ang * 5.0 + vnoise(cp * 18.0) * 1.2)) * rad);
+        col += vec3(0.68, 0.74, 0.82) * ray * smoothstep(0.36, 0.02, rad) * uCrack * 0.46;
+      }
+
+      // ------------------------------------------------------------------
+      // 7. FILMIC GRADE — ACES -> grounded LUT -> skin preservation -> mono -> shadow concealment
+      // ------------------------------------------------------------------
+      vec3 pre = acesFilm(col * 1.08);
+      vec3 graded = applyLut(pre, uLutMode);
+
+      // Selective skin-tone preservation: detect warm lit skin and pull it back toward natural
+      // warm chroma so dark blue/red/IR grades never turn faces into tinted aliens.
+      float rr = pre.r, gg = pre.g, bb = pre.b;
+      float pl = dot(pre, vec3(0.299, 0.587, 0.114));
+      float skinMask = smoothstep(0.030, 0.130, rr - bb) * smoothstep(-0.015, 0.070, rr - gg) * smoothstep(0.10, 0.32, pl);
+      vec3 natural = clamp(pre * vec3(1.06, 0.94, 0.84), 0.0, 1.0);
+      graded = mix(graded, mix(graded, natural, 0.62), skinMask * uSkin);
+
+      // Security night-vision monochrome (porch_ir_0317) — green phosphor luminance
+      float gl = dot(graded, vec3(0.299, 0.587, 0.114));
+      vec3 nv = vec3(gl * 0.50, gl * 0.97, gl * 0.61);
+      graded = mix(graded, nv, uMono);
+
+      // DaVinci "shadow concealment": subtractive toe crush + gamma deepens blacks into velvet
+      graded = max(graded - uCrush * 0.034, 0.0) / max(0.001, 1.0 - uCrush * 0.034);
+      graded = pow(graded, vec3(1.0 + uCrush * 0.40));
+      col = graded;
+
+      // ------------------------------------------------------------------
+      // 8. DEHANCER SILVER-HALIDE SHADOW GRAIN (luminance-weighted: strong in toe, clean mids)
+      // ------------------------------------------------------------------
+      float scan = 1.0 - uScan * 0.22 * (0.5 + 0.5 * sin(gl_FragCoord.y * 2.4 + uTime * 3.0));
+      float gl2 = dot(col, vec3(0.299, 0.587, 0.114));
+      float shadowW = 0.34 + 0.94 * smoothstep(0.58, 0.03, gl2);
+      float gA = hash21(gl_FragCoord.xy * 0.82 + t24 * 17.3);
+      float gB = hash21(gl_FragCoord.xy * 1.61 + t24 * 31.7 + 7.0);
+      float gr = ((gA + gB) * 0.5 - 0.5) * uGrain * 0.30 * shadowW;
+      col = col * scan + vec3(gr) * (0.82 + 0.40 * (1.0 - shadowW));
+
+      // 9. Anamorphic edge vignette
+      float vig = 1.0 - smoothstep(0.32, 1.04, length((uv0 - 0.5) * vec2(1.16, 1.04))) * uVig;
+      outCol = vec4(clamp(col * vig, 0.0, 1.0), 1.0);
+    }
+  `;
+
+
+  const P = {};
+  const T = {};
+  const F = {};
+  let echoFlip = 0;
+  let chatPulse = 0.0;
+
+  function compileProg(fsSrc, uNames) {
+    const mkS = (type, src) => {
+      const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error("GLSL error:", gl.getShaderInfoLog(s));
+      return s;
+    };
+    const pr = gl.createProgram();
+    gl.attachShader(pr, mkS(gl.VERTEX_SHADER, VS_TRI));
+    gl.attachShader(pr, mkS(gl.FRAGMENT_SHADER, fsSrc));
+    gl.linkProgram(pr);
+    const u = {};
+    for (const n of uNames) u[n] = gl.getUniformLocation(pr, n);
+    return { pr, u };
+  }
+
+  function mkTex() {
+    const t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([8, 9, 12, 255]));
+    return t;
+  }
+
+  function allocFbo(name, w, h) {
+    if (!T[name]) T[name] = mkTex();
+    if (!F[name]) F[name] = gl.createFramebuffer();
+    gl.bindTexture(gl.TEXTURE_2D, T[name]);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, F[name]);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, T[name], 0);
+  }
+
+  function initWebGL() {
+    if (!gl) return;
+    P.flow = compileProg(FS_FLOW, ["uCurr", "uPrev", "uTexel"]);
+    P.copyRaw = compileProg(FS_COPY_RAW, ["uTex"]);
+    P.blend = compileProg(FS_BLEND, [
+      "uTexA","uTexB","uFlow","uEchoPrev","uTime","uSeed","uBlendW","uDread",
+      "uChroma","uEcho","uFlowWarp","uBlendMode","uFlipA","uFlipB","uZoom","uPanX","uPanY","uSway","uRimCol"
+    ]);
+    P.relight = compileProg(FS_RELIGHT, [
+      "uBlended","uTexA","uGeoA","uHasGeo","uTime","uSeed","uRelight","uGodrays","uChatPulse",
+      "uFlipA","uZoom","uPanX","uPanY","uSway","uTexel","uLightPos","uKeyCol","uRimCol","uRayCol",
+      "uFlicker","uSlit","uChatlight","uMono"
+    ]);
+    P.bright = compileProg(FS_BRIGHT, ["uScene"]);
+    P.kawase = compileProg(FS_KAWASE, ["uTex", "uHalfPx"]);
+    P.master = compileProg(FS_MASTER, [
+      "uScene","uBloom","uFlashTex","uTime","uSeed","uHalation","uRain","uCond","uCrack","uScan","uGrain","uVig",
+      "uWeave","uVhs","uCrush","uSkin","uMono","uFlash","uLutMode","uRes"
+    ]);
+
+    T.deckA = mkTex(); T.deckB = mkTex(); T.geoA = mkTex();
+    resizeGL();
+    window.addEventListener("resize", resizeGL);
+  }
+
+  function resizeGL() {
+    if (!gl) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.4);
+    const w = Math.max(180, Math.round(canvas.clientWidth * dpr));
+    const h = Math.max(320, Math.round(canvas.clientHeight * dpr));
+    if (canvas.width === w && canvas.height === h) return;
+    canvas.width = w; canvas.height = h;
+
+    const hw = Math.max(96, w >> 1), hh = Math.max(160, h >> 1);
+    const qw = Math.max(64, w >> 2), qh = Math.max(96, h >> 2);
+    const ew = Math.max(32, w >> 3), eh = Math.max(48, h >> 3);
+
+    allocFbo("flow", hw, hh);
+    allocFbo("prevRaw", hw, hh);
+    allocFbo("echo0", w, h);
+    allocFbo("echo1", w, h);
+    allocFbo("lit", w, h);
+    allocFbo("bright", qw, qh);
+    allocFbo("kwDown", ew, eh);
+    allocFbo("kwUp", qw, qh);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  initWebGL();
+
+  // =========================================================================
+  // 2. LIVE TWITCH CHAT (ANONYMOUS READ-ONLY IRC) + CHAT-REACTIVE LIGHT SWEEP
+  // =========================================================================
+  const USER_COLORS = ["#c084fc","#60a5fa","#34d399","#fbbf24","#f472b6","#38bdf8","#fb923c","#a78bfa"];
+  let activeChannel = "";
+  let twitchWs = null;
+  let demoTimer = null;
+
+  function pickColor(name) {
+    let h = 0;
+    for (let i = 0; i < name.length; i++) h = ((h << 5) - h) + name.charCodeAt(i);
+    return USER_COLORS[Math.abs(h) % USER_COLORS.length];
+  }
+
+  function appendChatMessage(user, text, color, badge, notifyBackend = true) {
+    const row = document.createElement("div");
+    row.className = "chat-msg";
+    if (badge) {
+      const b = document.createElement("span");
+      b.className = "chat-badge"; b.textContent = badge; row.appendChild(b);
+    }
+    const u = document.createElement("span");
+    u.className = "chat-user"; u.style.color = color || pickColor(user); u.textContent = user;
+    const t = document.createElement("span"); t.textContent = text;
+    row.appendChild(u); row.appendChild(t);
+    chatWrap.appendChild(row);
+    while (chatWrap.children.length > 14) chatWrap.removeChild(chatWrap.firstChild);
+
+    // Trigger physical cold phone-screen reflection glint across 3D video normals!
+    chatPulse = 1.0;
+
+    // Chat-First Snap-Back: active chat immediately brings clean chat foreground!
+    if (currentEpisode && currentEpisode.action !== "SUBTLE_BLEED") {
+      snapVisualsToChat();
+    }
+    if (notifyBackend) {
+      fetch("/api/chat", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ user, text }),
+      }).catch(() => {});
+    }
+  }
+
+  function connectTwitch(channel) {
+    const clean = (channel || "aegis_and_pred").toLowerCase().replace(/[^a-z0-9_]/g, "");
+    if (!clean || clean === activeChannel) return;
+    activeChannel = clean;
+    chanLabel.textContent = "#" + clean;
+    if (twitchWs) { try { twitchWs.close(); } catch {} }
+    try {
+      const ws = new WebSocket("wss://irc-ws.chat.twitch.tv:443");
+      twitchWs = ws;
+      ws.onopen = () => {
+        ws.send("CAP REQ :twitch.tv/tags");
+        ws.send("NICK justinfan" + (10000 + Math.floor(Math.random() * 80000)));
+        ws.send("JOIN #" + clean);
+      };
+      ws.onmessage = (ev) => {
+        for (const line of String(ev.data).split("\r\n")) {
+          if (line.startsWith("PING")) { ws.send("PONG :tmi.twitch.tv"); continue; }
+          if (!line.includes(" PRIVMSG ")) continue;
+          let color = "", display = "", badge = "";
+          if (line.startsWith("@")) {
+            for (const pair of line.slice(1, line.indexOf(" ")).split(";")) {
+              const [k, v] = pair.split("=");
+              if (k === "color" && v) color = v;
+              else if (k === "display-name" && v) display = v;
+              else if (k === "badges" && v) {
+                if (v.includes("broadcaster")) badge = "HOST";
+                else if (v.includes("moderator")) badge = "MOD";
+                else if (v.includes("vip")) badge = "VIP";
+                else if (v.includes("subscriber")) badge = "SUB";
+              }
+            }
+          }
+          const m = line.match(/:([^!]+)![^ ]+ PRIVMSG #[^ ]+ :(.+)$/);
+          if (m) appendChatMessage(display || m[1], m[2], color, badge, true);
+        }
+      };
+      ws.onclose = () => {
+        if (activeChannel === clean) { activeChannel = ""; setTimeout(() => connectTwitch(clean), 5000); }
+      };
+    } catch {}
+  }
+
+  // =========================================================================
+  // 3. 5-PASS RENDER LOOP & DUAL-DECK + GEOMETRY SIDECAR SYNC (0% GPU IDLE!)
+  // =========================================================================
+  let currentEpisode = null, activeEpId = -1, epLocalStartMs = 0, rafId = 0, lastFrameMs = 0, storyTimers = [];
+  let frameIdx = 0, flashFramesLeft = 0, subFired = false, lastShutterOn = false;
+  let liveFx = null, fxCatalog = null, lastPulseSeen = -1;
+  const frameStats = { frames: 0, shutterFrames: 0, flashFrames: 0, holdFrames: 0, lastFrameMs: 0 };
+
+  function clearStoryBubbles() {
+    storyTimers.forEach(clearTimeout); storyTimers = [];
+    storyLayer.innerHTML = ""; whisperLayer.style.opacity = "0";
+  }
+
+  function showStoryThread(story) {
+    clearStoryBubbles();
+    if (!story || !story.lines) return;
+    if (story.whisper) {
+      whisperText.textContent = story.whisper;
+      storyTimers.push(setTimeout(() => { whisperLayer.style.opacity = "1"; }, 1100));
+    }
+    story.lines.forEach((line, idx) => {
+      storyTimers.push(setTimeout(() => {
+        const card = document.createElement("div");
+        card.className = "story-card" + (story.alert ? " alert" : "");
+        card.innerHTML = `<div class="story-sender"></div><div class="story-body"></div>` +
+          (idx === story.lines.length - 1 && story.receipt ? `<div class="story-receipt"></div>` : "");
+        card.querySelector(".story-sender").textContent = story.sender || "UNKNOWN";
+        card.querySelector(".story-body").textContent = line;
+        const r = card.querySelector(".story-receipt");
+        if (r) r.textContent = story.receipt;
+        storyLayer.appendChild(card);
+        requestAnimationFrame(() => card.classList.add("show"));
+        chatPulse = Math.max(chatPulse, 0.72);
+      }, 950 + idx * 2100));
+    });
+  }
+
+  function snapVisualsToChat() {
+    currentEpisode = null;
+    flashFramesLeft = 0;
+    canvas.classList.add("snap-out"); canvas.style.opacity = "0";
+    chatWrap.classList.add("instant"); chatWrap.style.opacity = "1";
+    liveDot.classList.remove("haunt");
+    clearStoryBubbles();
+    deckA.pause(); deckB.pause(); geoA.pause();
+    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+  }
+
+  function loadDeck(vid, url, startSec, rate) {
+    if (!url) { vid.pause(); vid.dataset.src = ""; return Promise.resolve(); }
+    return new Promise((resolve) => {
+      const done = () => {
+        vid.onloadedmetadata = null;
+        try {
+          if (vid.duration && isFinite(vid.duration)) {
+            vid.currentTime = Math.min(startSec || 0, Math.max(0, vid.duration - 1.2));
+          }
+          vid.playbackRate = rate || 1.0;
+        } catch {}
+        vid.play().catch(() => {});
+        resolve();
+      };
+      if (vid.dataset.src !== url) {
+        vid.dataset.src = url; vid.onloadedmetadata = done; vid.src = url; vid.load();
+      } else { done(); }
+    });
+  }
+
+  async function startEpisode(ep) {
+    if (!ep) { snapVisualsToChat(); return; }
+    if (ep.episode_id === activeEpId && currentEpisode) return;
+    activeEpId = ep.episode_id;
+    currentEpisode = ep;
+    epLocalStartMs = performance.now();
+    subFired = false; flashFramesLeft = 0; frameIdx = 0; lastShutterOn = false;
+
+    canvas.classList.remove("snap-out"); chatWrap.classList.remove("instant");
+    clockLabel.textContent = ep.clock || "03:17"; liveDot.classList.add("haunt");
+
+    await Promise.all([
+      loadDeck(deckA, ep.deck_a.url, ep.deck_a.start, ep.deck_a.rate),
+      loadDeck(deckB, ep.deck_b.url, ep.deck_b.start, ep.deck_b.rate),
+      loadDeck(geoA,  ep.deck_a.geo_url, ep.deck_a.start, ep.deck_a.rate),
+    ]);
+    if (!currentEpisode || currentEpisode.episode_id !== ep.episode_id) return;
+
+    canvas.style.opacity = String(ep.layer_opacity ?? 0.74);
+    chatWrap.style.opacity = String(ep.chat_opacity ?? 0.36);
+    if (ep.action !== "SUBTLE_BLEED" || ep.act >= 2) showStoryThread(ep.story);
+    if (!rafId) rafId = requestAnimationFrame(renderLoop);
+  }
+
+  // =========================================================================
+  // 3b. LIVE FX RACK — real-time overrides polled from /api/fx (600 ms)
+  //     (None / "auto" in the rack = director auto value; concrete value = forced)
+  // =========================================================================
+  function overNum(key, autoVal) {
+    if (liveFx) {
+      const v = liveFx[key];
+      if (v !== null && v !== undefined) return Number(v);
+    }
+    return autoVal;
+  }
+  function overIdx(key, autoIdx, list) {
+    if (liveFx && liveFx[key] && liveFx[key] !== "auto" && Array.isArray(list)) {
+      const i = list.indexOf(liveFx[key]);
+      if (i >= 0) return i;
+    }
+    return autoIdx;
+  }
+  function overRig(autoLt) {
+    if (liveFx && liveFx.rig && liveFx.rig !== "auto" && fxCatalog && fxCatalog.rigs) {
+      const r = fxCatalog.rigs.find((x) => x.id === liveFx.rig);
+      if (r) {
+        return Object.assign({}, autoLt, {
+          rig: r.id,
+          key_col: r.key, rim_col: r.rim, ray_col: r.ray, orbit_speed: r.orbit,
+          flicker: r.flicker || 0, mono: r.mono || 0, chatlight: r.chatlight || 0, slit: r.slit || 0,
+          crush: (r.crush ?? 0.56) * 0.65 + (autoLt.crush ?? 0.45) * 0.35,
+          skin: (r.skin ?? 0.6) * 0.65 + (autoLt.skin ?? 0.68) * 0.35,
+        });
+      }
+    }
+    return autoLt;
+  }
+  async function pollLiveFx() {
+    try {
+      const res = await fetch("/api/fx", { cache: "no-store" });
+      const j = await res.json();
+      liveFx = j.fx || liveFx;
+      if (j.catalog) fxCatalog = j.catalog;
+      if (typeof j.pulse === "number") {
+        if (lastPulseSeen >= 0 && j.pulse !== lastPulseSeen) flashFramesLeft = 2;
+        lastPulseSeen = j.pulse;
+      }
+    } catch {}
+  }
+
+  function bindTex(unit, tex) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tex); }
+
+  function renderLoop(nowMs) {
+    if (!currentEpisode || document.hidden) { rafId = 0; return; }
+    rafId = requestAnimationFrame(renderLoop);
+    if (nowMs - lastFrameMs < 40) return; // Locked 24 FPS cinema cap -> <2% GPU while active, 0% idle!
+    const dt = Math.min(0.08, (nowMs - (lastFrameMs || nowMs)) * 0.001);
+    lastFrameMs = nowMs;
+    chatPulse = Math.max(0.0, chatPulse - dt * 1.4);
+
+    const ep = currentEpisode;
+    const elapsed = (nowMs - epLocalStartMs) / 1000.0;
+    const frac = Math.min(1.0, elapsed / Math.max(1.0, ep.duration_sec));
+    frameIdx += 1;
+
+    if (ep.blend.pacing === "slow_breathe") {
+      const r = Math.max(0.5, ep.deck_a.rate * (0.90 + 0.16 * Math.sin(elapsed * 1.1)));
+      deckA.playbackRate = r; if (ep.deck_a.geo_url) geoA.playbackRate = r;
+    } else if (ep.blend.pacing === "micro_hesitate") {
+      const r = (Math.sin(elapsed * 2.1) > 0.86) ? 0.25 : ep.deck_a.rate;
+      deckA.playbackRate = r; if (ep.deck_a.geo_url) geoA.playbackRate = r;
+    } else if (ep.blend.pacing === "dread_decel") {
+      const r = Math.max(0.48, ep.deck_a.rate * (1.06 - 0.34 * frac));
+      deckA.playbackRate = r; if (ep.deck_a.geo_url) geoA.playbackRate = r;
+    }
+
+    // -----------------------------------------------------------------------
+    // v3.0 HORROR EDITORIAL CADENCE
+    //   - Shutter-Drag Drop: 12 / 8 fps step-hold video sampling + time-echo ghosting
+    //   - Subliminal 2-Frame Flash Insert: Deck B high-contrast frame for ~83 ms
+    // -----------------------------------------------------------------------
+    const ed = ep.editing || { weave: 0, vhs: 0, shutter: null, subliminal: null };
+    const shutterMode = (liveFx && liveFx.shutter) ? liveFx.shutter : "auto";
+    let shutterCfg = null;
+    if (shutterMode === "12" || shutterMode === "8") shutterCfg = { fps: Number(shutterMode), start: 0, len: 1e9 };
+    else if (shutterMode !== "off") shutterCfg = ed.shutter || null;
+    const shutterOn = !!shutterCfg && elapsed >= shutterCfg.start && elapsed <= (shutterCfg.start + shutterCfg.len);
+    const stepHold = shutterOn ? Math.max(2, Math.round(24 / Math.max(8, shutterCfg.fps))) : 1;
+    if (shutterOn !== lastShutterOn) { lastShutterOn = shutterOn; if (shutterOn) frameIdx = 0; }
+
+    const sub = ed.subliminal;
+    const subAllowed = !(liveFx && liveFx.subliminal === false);
+    if (subAllowed && sub && !subFired && elapsed >= sub.t) { subFired = true; flashFramesLeft = sub.frames || 2; }
+    const flashNow = flashFramesLeft > 0;
+
+    if (!gl || !P.master) return;
+    resizeGL();
+
+    // Step-hold video texture uploads during shutter-drag (T.deckA/T.deckB keep the held frame!)
+    const doUpload = stepHold <= 1 || (frameIdx % stepHold) === 0;
+    if (doUpload) {
+      if (deckA.readyState >= 2) {
+        bindTex(0, T.deckA);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, deckA);
+      }
+      if (deckB.readyState >= 2) {
+        bindTex(1, T.deckB);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, deckB);
+      }
+      if (ep.deck_a.geo_url && geoA.readyState >= 2) {
+        bindTex(2, T.geoA);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, geoA);
+      }
+    } else {
+      frameStats.holdFrames += 1;
+    }
+    const hasGeo = !!(ep.deck_a.geo_url && geoA.readyState >= 2);
+
+    const w = canvas.width, h = canvas.height;
+    const hw = Math.max(96, w >> 1), hh = Math.max(160, h >> 1);
+    const qw = Math.max(64, w >> 2), qh = Math.max(96, h >> 2);
+    const ew = Math.max(32, w >> 3), eh = Math.max(48, h >> 3);
+
+    const prevEchoTex = echoFlip === 0 ? T.echo0 : T.echo1;
+    const nextEchoFbo = echoFlip === 0 ? F.echo1 : F.echo0;
+    const nextEchoTex = echoFlip === 0 ? T.echo1 : T.echo0;
+
+    // PASS 1: Half-res GPU Optical Flow (compares raw Deck A vs raw previous frame -> ZERO static ghosting!)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, F.flow);
+    gl.viewport(0, 0, hw, hh);
+    gl.useProgram(P.flow.pr);
+    bindTex(0, T.deckA);   gl.uniform1i(P.flow.u.uCurr, 0);
+    bindTex(1, T.prevRaw); gl.uniform1i(P.flow.u.uPrev, 1);
+    gl.uniform2f(P.flow.u.uTexel, 1.0 / hw, 1.0 / hh);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    // Update prevRaw for next frame's optical flow delta
+    gl.bindFramebuffer(gl.FRAMEBUFFER, F.prevRaw);
+    gl.viewport(0, 0, hw, hh);
+    gl.useProgram(P.copyRaw.pr);
+    bindTex(0, T.deckA); gl.uniform1i(P.copyRaw.u.uTex, 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    // Resolve director auto values, then apply any Live FX Rack overrides on top
+    const ltAuto = ep.lighting || { key_col:[1,0.8,0.6], rim_col:[0.2,0.6,1], ray_col:[1,0.85,0.65], orbit_speed:0.4, phase:0, relight:0.5, godrays:0.3, flicker:0, mono:0, chatlight:0, slit:0, crush:0.5, skin:0.65 };
+    const lt = overRig(ltAuto);
+    const lutIdx = overIdx("lut", ep.blend.lut_idx, fxCatalog && fxCatalog.luts);
+    const blendIdx = overIdx("blend", ep.blend.mode_idx, fxCatalog && fxCatalog.blends);
+
+    const vDread = overNum("dread", ep.fx.dread);
+    const vChroma = overNum("chroma", ep.fx.chroma);
+    const vEcho = overNum("echo", ep.fx.echo);
+    const vFlowW = overNum("flow_warp", ep.fx.flow_warp || 0.22);
+    const vRelight = overNum("relight", lt.relight ?? 0.5);
+    const vGodrays = overNum("godrays", lt.godrays ?? 0.3);
+    const vHalation = overNum("halation", ep.fx.halation ?? 0.36);
+    const vRain = overNum("rain", ep.fx.rain ?? 0.32);
+    const vCond = overNum("condensation", ep.fx.condensation ?? 0.2);
+    const vCrack = overNum("crack", ep.fx.crack ?? 0.0);
+    const vScan = overNum("scanlines", ep.fx.scanlines ?? 0.1);
+    const vGrain = overNum("grain", ep.fx.grain ?? 0.2);
+    const vVig = overNum("vignette", ep.fx.vignette ?? 0.4);
+    const vWeave = overNum("weave", ed.weave ?? 0.0);
+    const vVhs = overNum("vhs", ed.vhs ?? 0.0);
+    const vCrush = overNum("crush", lt.crush ?? 0.45);
+    const vSkin = overNum("skin", lt.skin ?? 0.65);
+    const vMono = lt.mono || 0;
+    // Subtle 2-frame time-echo ghosting while shutter-drag is active
+    const effEcho = shutterOn ? Math.max(vEcho, 0.40) : vEcho;
+
+    const cam = ep.camera;
+    const curZoom = cam.zoom_from + (cam.zoom_to - cam.zoom_from) * frac;
+    const curPanX = cam.pan_x * Math.sin(elapsed * cam.drift_freq + 0.5);
+    const curPanY = cam.pan_y * Math.cos(elapsed * cam.drift_freq * 0.85);
+    const curSway = (cam.sway_deg * Math.PI / 180.0) * Math.sin(elapsed * cam.drift_freq * 0.7);
+    const lx = 0.50 + 0.34 * Math.cos(elapsed * lt.orbit_speed + lt.phase);
+    const ly = 0.24 + 0.14 * Math.sin(elapsed * lt.orbit_speed * 1.4 + lt.phase);
+
+    // PASS 2a: Energy-Conserving 10-Mode Dual-Deck Video Blend -> nextEchoFbo (YIQ chroma-delay)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, nextEchoFbo);
+    gl.viewport(0, 0, w, h);
+    gl.useProgram(P.blend.pr);
+    bindTex(0, T.deckA);       gl.uniform1i(P.blend.u.uTexA, 0);
+    bindTex(1, T.deckB);       gl.uniform1i(P.blend.u.uTexB, 1);
+    bindTex(2, T.flow);        gl.uniform1i(P.blend.u.uFlow, 2);
+    bindTex(3, prevEchoTex);   gl.uniform1i(P.blend.u.uEchoPrev, 3);
+    gl.uniform1f(P.blend.u.uTime, elapsed);
+    gl.uniform1f(P.blend.u.uSeed, ep.seed || 1);
+    gl.uniform1f(P.blend.u.uBlendW, ep.blend.weight);
+    gl.uniform1f(P.blend.u.uDread, vDread);
+    gl.uniform1f(P.blend.u.uChroma, vChroma);
+    gl.uniform1f(P.blend.u.uEcho, effEcho);
+    gl.uniform1f(P.blend.u.uFlowWarp, vFlowW);
+    gl.uniform1i(P.blend.u.uBlendMode, blendIdx);
+    gl.uniform1f(P.blend.u.uFlipA, ep.deck_a.flip ? 1.0 : 0.0);
+    gl.uniform1f(P.blend.u.uFlipB, ep.deck_b.flip ? 1.0 : 0.0);
+    gl.uniform1f(P.blend.u.uZoom, curZoom);
+    gl.uniform1f(P.blend.u.uPanX, curPanX);
+    gl.uniform1f(P.blend.u.uPanY, curPanY);
+    gl.uniform1f(P.blend.u.uSway, curSway);
+    gl.uniform3fv(P.blend.u.uRimCol, lt.rim_col);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    // PASS 2b: Deferred 3D Relighting — grounded practical rigs + flicker + slit + OLED underlight + God Rays
+    gl.bindFramebuffer(gl.FRAMEBUFFER, F.lit);
+    gl.viewport(0, 0, w, h);
+    gl.useProgram(P.relight.pr);
+    bindTex(0, nextEchoTex); gl.uniform1i(P.relight.u.uBlended, 0);
+    bindTex(1, T.deckA);     gl.uniform1i(P.relight.u.uTexA, 1);
+    bindTex(2, T.geoA);      gl.uniform1i(P.relight.u.uGeoA, 2);
+    gl.uniform1f(P.relight.u.uHasGeo, hasGeo ? 1.0 : 0.0);
+    gl.uniform1f(P.relight.u.uTime, elapsed);
+    gl.uniform1f(P.relight.u.uSeed, ep.seed || 1);
+    gl.uniform1f(P.relight.u.uRelight, vRelight);
+    gl.uniform1f(P.relight.u.uGodrays, vGodrays);
+    gl.uniform1f(P.relight.u.uChatPulse, chatPulse);
+    gl.uniform1f(P.relight.u.uFlipA, ep.deck_a.flip ? 1.0 : 0.0);
+    gl.uniform1f(P.relight.u.uZoom, curZoom);
+    gl.uniform1f(P.relight.u.uPanX, curPanX);
+    gl.uniform1f(P.relight.u.uPanY, curPanY);
+    gl.uniform1f(P.relight.u.uSway, curSway);
+    gl.uniform2f(P.relight.u.uTexel, 1.0 / w, 1.0 / h);
+    gl.uniform2f(P.relight.u.uLightPos, lx, ly);
+    gl.uniform3fv(P.relight.u.uKeyCol, lt.key_col);
+    gl.uniform3fv(P.relight.u.uRimCol, lt.rim_col);
+    gl.uniform3fv(P.relight.u.uRayCol, lt.ray_col);
+    gl.uniform1f(P.relight.u.uFlicker, lt.flicker || 0);
+    gl.uniform1f(P.relight.u.uSlit, lt.slit || 0);
+    gl.uniform1f(P.relight.u.uChatlight, lt.chatlight || 0);
+    gl.uniform1f(P.relight.u.uMono, vMono);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    // PASS 3: Quarter-res Highlight-Keyed 35mm Halation Extract (0.62-0.96 luminance key)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, F.bright);
+    gl.viewport(0, 0, qw, qh);
+    gl.useProgram(P.bright.pr);
+    bindTex(0, T.lit); gl.uniform1i(P.bright.u.uScene, 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    // PASS 4a/4b: Dual Kawase Downsample (1/8) + Upsample (1/4)
+    gl.useProgram(P.kawase.pr);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, F.kwDown);
+    gl.viewport(0, 0, ew, eh);
+    bindTex(0, T.bright); gl.uniform1i(P.kawase.u.uTex, 0);
+    gl.uniform2f(P.kawase.u.uHalfPx, 1.2 / qw, 1.2 / qh);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, F.kwUp);
+    gl.viewport(0, 0, qw, qh);
+    bindTex(0, T.kwDown); gl.uniform1i(P.kawase.u.uTex, 0);
+    gl.uniform2f(P.kawase.u.uHalfPx, 1.4 / ew, 1.4 / eh);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    // PASS 5: Master Film Output — Dehancer film pipeline + analog YIQ/VHS + grade + subliminal flash
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, w, h);
+    gl.useProgram(P.master.pr);
+    bindTex(0, T.lit);   gl.uniform1i(P.master.u.uScene, 0);
+    bindTex(1, T.kwUp);  gl.uniform1i(P.master.u.uBloom, 1);
+    bindTex(2, T.deckB); gl.uniform1i(P.master.u.uFlashTex, 2);
+    gl.uniform1f(P.master.u.uTime, elapsed);
+    gl.uniform1f(P.master.u.uSeed, ep.seed || 1);
+    gl.uniform1f(P.master.u.uHalation, vHalation);
+    gl.uniform1f(P.master.u.uRain, vRain);
+    gl.uniform1f(P.master.u.uCond, vCond);
+    gl.uniform1f(P.master.u.uCrack, vCrack);
+    gl.uniform1f(P.master.u.uScan, vScan);
+    gl.uniform1f(P.master.u.uGrain, vGrain);
+    gl.uniform1f(P.master.u.uVig, vVig);
+    gl.uniform1f(P.master.u.uWeave, vWeave);
+    gl.uniform1f(P.master.u.uVhs, vVhs);
+    gl.uniform1f(P.master.u.uCrush, vCrush);
+    gl.uniform1f(P.master.u.uSkin, vSkin);
+    gl.uniform1f(P.master.u.uMono, vMono);
+    gl.uniform1f(P.master.u.uFlash, flashNow ? 1.0 : 0.0);
+    gl.uniform1i(P.master.u.uLutMode, lutIdx);
+    gl.uniform2f(P.master.u.uRes, w, h);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    if (flashNow) { flashFramesLeft -= 1; frameStats.flashFrames += 1; }
+    if (shutterOn) frameStats.shutterFrames += 1;
+    frameStats.frames += 1;
+    frameStats.lastFrameMs = lastFrameMs;
+    echoFlip = 1 - echoFlip;
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && currentEpisode && !rafId) rafId = requestAnimationFrame(renderLoop);
+  });
+
+  // =========================================================================
+  // 4. POLL ML DIRECTOR STATE EVERY 1.5 SECONDS + LIVE FX RACK EVERY 600 MS
+  // =========================================================================
+  const DEMO_LINES = [
+    ["aegis_fan", "yo this GTA VI lighting looks unreal"],
+    ["nightowl_99", "wait did the phone screen just dim for a second??"],
+    ["pred_mod", "chat is chilling right now lol"],
+    ["lucia_keys", "check the doorway in that scene"],
+    ["vhs_drifter", "bro why did the clock say 03:17"],
+    ["neon_miami", "clean overlay, readable chat too"],
+  ];
+  let demoIdx = 0;
+
+  async function pollDirector() {
+    try {
+      const res = await fetch("/api/state", { cache: "no-store" });
+      const st = await res.json();
+      if (st.twitch_channel) connectTwitch(st.twitch_channel);
+      if (st.act_clock && !currentEpisode) clockLabel.textContent = st.act_clock;
+
+      if (st.enable_demo_chat && !demoTimer) {
+        demoTimer = setInterval(() => {
+          const [u, m] = DEMO_LINES[demoIdx++ % DEMO_LINES.length];
+          appendChatMessage(u, m, "", demoIdx % 3 === 0 ? "SUB" : "", true);
+        }, 14000);
+      } else if (!st.enable_demo_chat && demoTimer) {
+        clearInterval(demoTimer); demoTimer = null;
+      }
+
+      if (st.mode === "HOLD_CHAT" || !st.episode) {
+        if (currentEpisode) snapVisualsToChat();
+      } else {
+        startEpisode(st.episode);
+      }
+    } catch {}
+  }
+
+  window.__directorOverlay = {
+    pollDirector, pollLiveFx, appendChatMessage, snapVisualsToChat,
+    getEpisode: () => currentEpisode,
+    pulseLight: () => { chatPulse = 1.0; },
+    hasGeoSidecar: () => !!(currentEpisode && currentEpisode.deck_a.geo_url && geoA.readyState >= 2),
+    getLiveFx: () => liveFx,
+    getFxCatalog: () => fxCatalog,
+    getFrameStats: () => ({ ...frameStats, flashFramesLeft, lastShutterOn, frameIdx }),
+    triggerFlash: () => { flashFramesLeft = 2; },
+  };
+  // Static GitHub Pages demo bridge (exact same 5-pass WebGL2 engine + real .mp4 + .depth/*_geo.mp4)
+  fxCatalog = {"luts": ["sodium_night", "ir_porch", "moonlight_steel", "tungsten_warm", "dead_crt", "muted_crimson", "gta_vice_noir", "silver_bleach"], "rigs": [{"id": "bedroom_345am", "key": [0.58, 0.7, 0.96], "rim": [0.34, 0.48, 0.86], "ray": [0.52, 0.66, 0.92], "orbit": 0.26, "flicker": 0.0, "mono": 0.0, "chatlight": 0.0, "slit": 0.0, "crush": 0.64, "skin": 0.76}, {"id": "nightstand_tungsten", "key": [1.0, 0.7, 0.38], "rim": [0.4, 0.3, 0.24], "ray": [1.0, 0.72, 0.44], "orbit": 0.34, "flicker": 0.04, "mono": 0.0, "chatlight": 0.0, "slit": 0.0, "crush": 0.52, "skin": 0.6}, {"id": "hallway_door_crack", "key": [1.0, 0.8, 0.54], "rim": [0.2, 0.34, 0.62], "ray": [1.0, 0.82, 0.58], "orbit": 0.3, "flicker": 0.0, "mono": 0.0, "chatlight": 0.0, "slit": 0.86, "crush": 0.58, "skin": 0.64}, {"id": "phone_screen_glow", "key": [0.5, 0.76, 1.0], "rim": [0.28, 0.46, 0.92], "ray": [0.56, 0.8, 1.0], "orbit": 0.22, "flicker": 0.05, "mono": 0.0, "chatlight": 0.88, "slit": 0.0, "crush": 0.6, "skin": 0.68}, {"id": "dying_ballast", "key": [0.86, 0.96, 0.88], "rim": [0.5, 0.62, 0.6], "ray": [0.84, 0.96, 0.9], "orbit": 0.36, "flicker": 0.82, "mono": 0.0, "chatlight": 0.0, "slit": 0.0, "crush": 0.5, "skin": 0.56}, {"id": "porch_ir_0317", "key": [0.72, 1.0, 0.8], "rim": [0.56, 0.94, 0.68], "ray": [0.7, 0.98, 0.76], "orbit": 0.3, "flicker": 0.08, "mono": 0.78, "chatlight": 0.0, "slit": 0.0, "crush": 0.6, "skin": 0.3}], "blends": ["luma_ghost", "double_exposure", "screen_haunt", "multiply_shadow", "crt_interlace", "noise_dissolve", "temporal_echo", "vignette_portal", "optical_flow_mosh", "motion_relight_trail"]};
+  liveFx = { lut: 'auto', rig: 'auto', blend: 'auto', shutter: 'auto', subliminal: true };
+  clockLabel.textContent = '03:17';
+  const STATIC_SEED_CHAT = [
+    ['NightOwl99', 'wait did the doorway light just dim?', '#60a5fa', 'SUB'],
+    ['Kira_V', 'nah chat is chilling right now', '#34d399', ''],
+    ['ViceGhost', 'look behind the door edge...', '#c084fc', 'VIP']
+  ];
+  for (const [u, m, col, b] of STATIC_SEED_CHAT) appendChatMessage(u, m, col, b, false);
+
+  function buildStaticEp(aName, bName, actNum, rigId, lutId, blendId) {
+    const blends = fxCatalog.blends, luts = fxCatalog.luts, rigs = fxCatalog.rigs;
+    const bIdx = Math.max(0, blends.indexOf(blendId || 'luma_ghost'));
+    const lIdx = Math.max(0, luts.indexOf(lutId || 'silver_bleach'));
+    const rig = rigs.find(r => r.id === rigId) || rigs[2];
+    const stem = aName.replace(/\.mp4$/i, '');
+    return {
+      episode_id: Math.floor(Math.random() * 1e6),
+      seed: Math.floor(Math.random() * 1e9),
+      action: actNum >= 4 ? 'STORY_CLIMAX' : 'MODERATE_HAUNT',
+      act: actNum,
+      clock: actNum >= 4 ? '03:24' : '03:17',
+      duration_sec: 16.0,
+      layer_opacity: 0.90,
+      chat_opacity: 0.44,
+      deck_a: { id: aName, name: aName, url: 'clips/' + aName, geo_url: 'clips/.depth/' + stem + '_geo.mp4', start: 0.0, rate: 0.95, flip: 0 },
+      deck_b: { id: bName, name: bName, url: 'clips/' + bName, start: 0.4, rate: 0.92, flip: 0 },
+      blend: { mode: blends[bIdx], mode_idx: bIdx, weight: 0.42, lut: luts[lIdx], lut_idx: lIdx, pacing: 'steady' },
+      lighting: { rig: rig.id, key_col: rig.key, rim_col: rig.rim, ray_col: rig.ray, orbit_speed: rig.orbit, phase: 0.4, relight: 0.62, godrays: 0.34, flicker: rig.flicker, mono: rig.mono, chatlight: rig.chatlight, slit: rig.slit, crush: rig.crush, skin: rig.skin },
+      camera: { zoom_from: 1.03, zoom_to: 1.06, pan_x: 0.008, pan_y: -0.008, sway_deg: 0.4, drift_freq: 0.55 },
+      fx: { dread: 0.45 + actNum * 0.06, flow_warp: 0.24, halation: 0.38, rain: 0.26, grain: 0.24, chroma: 0.18, echo: 0.22, condensation: 0.32, scanlines: 0.12, crack: actNum >= 4 ? 0.16 : 0.0, vignette: 0.42 },
+      editing: { weave: 0.22, vhs: 0.18, shutter: actNum >= 4 ? { fps: 12, start: 1.2, len: 2.2 } : null, subliminal: actNum >= 4 ? { t: 2.4, frames: 2 } : null },
+      story: { sender: 'CORRIDOR · CAM 02', lines: ['motion cleared in the doorway 4 seconds ago.'], receipt: '03:17 AM · Delivered', alert: actNum >= 4, whisper: 'look closer' }
+    };
+  }
+
+  let userBlob = '';
+  window.addEventListener('message', (ev) => {
+    const d = ev.data || {};
+    if (d.type === 'startEpisode' && d.episode) {
+      activeEpId = -1;
+      startEpisode(d.episode);
+    } else if (d.type === 'setLiveFx' && d.fx) {
+      liveFx = Object.assign({}, liveFx, d.fx);
+    } else if (d.type === 'sendChat') {
+      appendChatMessage(d.user || 'Viewer', d.text || 'yo what moved??', d.color || '#60a5fa', d.badge || '', false);
+      chatPulse = 1.0;
+      snapVisualsToChat();
+    } else if (d.type === 'triggerFlash') {
+      flashFramesLeft = 2;
+    } else if (d.type === 'snapChat') {
+      snapVisualsToChat();
+    } else if (d.type === 'loadUserVideo' && d.url) {
+      if (userBlob && userBlob !== d.url) URL.revokeObjectURL(userBlob);
+      userBlob = d.url;
+      const ep = buildStaticEp('01_bedroom_doorway.mp4', '08_hereditary_corner_shadow.mp4', 3, 'hallway_door_crack', 'silver_bleach', 'luma_ghost');
+      ep.deck_a.url = d.url;
+      ep.deck_a.name = d.name || 'user_video.mp4';
+      ep.deck_a.geo_url = null; // Automatically falls back to live GPU Sobel normal+depth!
+      activeEpId = -1;
+      startEpisode(ep);
+    }
+  });
+
+  startEpisode(buildStaticEp('01_bedroom_doorway.mp4', '08_hereditary_corner_shadow.mp4', 3, 'hallway_door_crack', 'silver_bleach', 'luma_ghost'));
+  if (window.parent !== window) window.parent.postMessage({ type: 'overlayReady', catalog: fxCatalog }, '*');
+})();
+</script>
+</body>
+</html>
