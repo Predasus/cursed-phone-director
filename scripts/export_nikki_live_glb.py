@@ -832,6 +832,97 @@ def separate_articulated_eyes(head_obj):
     return eye_l, eye_r
 
 
+def simulate_fitted_cloth_top(head_obj):
+    """Run a real Blender Cloth physics simulation to drape Hero01_RibbedTop closely over her neck, clavicles, and shoulders."""
+    top = bpy.data.objects.get("Hero01_RibbedTop")
+    if not top:
+        return
+    t0 = time.time()
+
+    # 1. Build a smooth anatomical shoulder/clavicle/upper-chest collision proxy seamlessly continuing Hero01_ICT_Head's neck
+    bm_b = bmesh.new()
+    bmesh.ops.create_uvsphere(bm_b, u_segments=32, v_segments=20, radius=1.0)
+    for v in bm_b.verts:
+        # Shape into realistic female upper-torso/clavicle/shoulder slope (width ±0.175m, depth ±0.088m, Z ∈ [-0.34..-0.145])
+        x, y, z = v.co.x, v.co.y, v.co.z
+        # Slope shoulders naturally downward toward outer arms
+        sx = x * 0.175
+        sy = y * 0.082 + 0.015
+        slope = -0.055 * (x * x)
+        sz = -0.245 + z * 0.095 + slope
+        v.co = Vector((sx, sy, sz))
+    body_me = bpy.data.meshes.new("Temp_ShoulderColliderMesh")
+    bm_b.to_mesh(body_me)
+    bm_b.free()
+    body_obj = bpy.data.objects.new("Temp_ShoulderCollider", body_me)
+    bpy.context.scene.collection.objects.link(body_obj)
+
+    # Enable real Cloth Collision on both the anatomical head/neck AND the shoulder/chest proxy
+    col_head = head_obj.modifiers.new(name="HeadClothCol", type="COLLISION")
+    head_obj.collision.thickness_outer = 0.003
+    head_obj.collision.cloth_friction = 12.0
+    col_body = body_obj.modifiers.new(name="BodyClothCol", type="COLLISION")
+    body_obj.collision.thickness_outer = 0.003
+    body_obj.collision.cloth_friction = 15.0
+
+    # 2. Pre-tailor top slightly closer to neck/shoulders & subdivide for smooth cloth folds
+    for v in top.data.vertices:
+        # Gently pull collar & upper shoulders inward before gravity+shrink sim
+        t_up = max(0.0, min(1.0, (v.co.z - (-0.30)) / 0.18))
+        v.co.x *= (0.94 - 0.10 * t_up)
+        v.co.y = (v.co.y - 0.012) * (0.86 - 0.12 * t_up) + 0.012
+        v.co.z -= 0.010 * t_up
+
+    bpy.context.view_layer.objects.active = top
+    bpy.ops.object.select_all(action="DESELECT")
+    top.select_set(True)
+
+    sub = top.modifiers.new(name="ClothSubsurf", type="SUBSURF")
+    sub.levels = 2
+    sub.render_levels = 2
+    bpy.ops.object.modifier_apply(modifier=sub.name)
+
+    # Pin ONLY the bottom-most hem vertices so the collar, shoulders & upper chest drape naturally under gravity!
+    vg = top.vertex_groups.new(name="ClothPin")
+    for v in top.data.vertices:
+        if v.co.z < -0.305:
+            vg.add([v.index], 1.0, "REPLACE")
+
+    # 3. Add real Blender CLOTH physics modifier with snug knit shrink + gravity drape
+    cl = top.modifiers.new(name="RealClothSim", type="CLOTH")
+    cl.settings.quality = 6
+    cl.settings.mass = 0.26
+    cl.settings.tension_stiffness = 14.0
+    cl.settings.compression_stiffness = 14.0
+    cl.settings.shear_stiffness = 8.0
+    cl.settings.bending_stiffness = 0.35
+    cl.settings.shrink_min = -0.14
+    cl.settings.vertex_group_mass = "ClothPin"
+    cl.collision_settings.use_collision = True
+    cl.collision_settings.distance_min = 0.0025
+    cl.collision_settings.friction = 14.0
+
+    # Step physics simulation frames 1..18 so fabric settles naturally over clavicles & shoulders
+    scene = bpy.context.scene
+    scene.frame_start = 1
+    scene.frame_end = 18
+    for f in range(1, 19):
+        scene.frame_set(f)
+
+    # Apply the settled cloth simulation directly to Hero01_RibbedTop mesh!
+    bpy.context.view_layer.objects.active = top
+    bpy.ops.object.modifier_apply(modifier=cl.name)
+    for p in top.data.polygons:
+        p.use_smooth = True
+
+    # Clean up temporary collision proxy & modifiers
+    head_obj.modifiers.remove(col_head)
+    bpy.data.objects.remove(body_obj, do_unlink=True)
+    bpy.data.meshes.remove(body_me)
+    scene.frame_set(1)
+    print(f"[ClothSim] Simulated 18-frame real Blender cloth drape on Hero01_RibbedTop ({len(top.data.vertices)} verts) in {time.time() - t0:.1f}s", flush=True)
+
+
 def rebuild_gltf_materials(head_obj, eye_objs=()):
     """Replace complex Cycles shader trees with crisp glTF-2.0 PBR materials."""
     def make_pbr(name, col_path=None, nrm_path=None, rgh_path=None, base_col=(0.5, 0.5, 0.5, 1.0), rgh_val=0.5, ior=1.45, alpha=1.0, transmission=0.0):
@@ -931,6 +1022,9 @@ def main():
         o = bpy.data.objects.get(nm)
         if o:
             bpy.data.objects.remove(o, do_unlink=True)
+
+    # Build real Blender Cloth-Simulated drape on Hero01_RibbedTop over neck & shoulders!
+    simulate_fitted_cloth_top(head_obj)
 
     eye_l, eye_r = separate_articulated_eyes(head_obj)
     rebuild_gltf_materials(head_obj, eye_objs=(eye_l, eye_r))

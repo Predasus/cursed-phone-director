@@ -251,9 +251,12 @@
           <span class="rack-title">Live 3D Mandy (55 FACS + 3D Eyes + Blonde Hair Physics) + Horror FX</span>
           <div class="rack-btns">
             <button type="button" class="btn primary" id="nextBehBtn">Next Behavior</button>
+            <button type="button" id="screamBtn">Body Horror</button>
+            <button type="button" id="crySmileBtn">Cry → Smile</button>
+            <button type="button" id="thrashBtn">Phone Thrash</button>
             <button type="button" id="startleBtn">Noise Startle</button>
             <button type="button" id="walkBtn">Walk By</button>
-            <button type="button" id="pivotBtn">Two-Faced Pivot</button>
+            <button type="button" id="pivotBtn">Two-Faced</button>
             <button type="button" id="uncannyBtn">Obsession</button>
             <button type="button" id="flashBtn">2-Frame Flash</button>
             <button type="button" class="btn danger" id="chatSnapBtn">Send Chat (0ms)</button>
@@ -266,6 +269,9 @@
             <label for="selActing">Acting Mode</label>
             <select id="selActing">
               <option value="natural_watch">Natural Resting &amp; Fidget</option>
+              <option value="body_horror_scream">Body Horror Scream (Jaw Unhinge)</option>
+              <option value="cry_to_smile">Crying → Manic Smile</option>
+              <option value="phone_thrash">Phone Thrash (Trapped)</option>
               <option value="noise_startle">Startled by Loud Noise</option>
               <option value="walk_by">Walk By + Double-Take</option>
               <option value="two_faced_pivot">Two-Faced Pivot</option>
@@ -317,7 +323,7 @@
           <div class="sl-item"><label for="fxHal">Halation</label><input id="fxHal" type="range" min="0" max="1" step="0.01" value="0.36"><span class="sl-val" id="vHal">0.36</span></div>
           <div class="sl-item"><label for="fxRain">Rain Glass</label><input id="fxRain" type="range" min="0" max="1" step="0.01" value="0.24"><span class="sl-val" id="vRain">0.24</span></div>
           <div class="sl-item"><label for="fxCrush">Shadow Crush</label><input id="fxCrush" type="range" min="0" max="1" step="0.01" value="0.56"><span class="sl-val" id="vCrush">0.56</span></div>
-          <div class="sl-item"><label for="fxUncanny">Uncanny</label><input id="fxUncanny" type="range" min="0" max="1" step="0.01" value="0.00"><span class="sl-val" id="vUncanny">0.00</span></div>
+          <div class="sl-item"><label for="fxUncanny">Body Horror</label><input id="fxUncanny" type="range" min="0" max="1" step="0.01" value="0.00"><span class="sl-val" id="vUncanny">0.00</span></div>
         </div>
 
         <div class="status-line" id="statusLine" aria-live="polite">Loading Live 3D Nikki (nikki_live.glb · 55 FACS morphs + SSS skin + flowing hair)…</div>
@@ -370,7 +376,7 @@
     } catch { statusEl.textContent = "Select the CLI command above to copy."; }
   });
 
-  const MODES = ["natural_watch", "noise_startle", "walk_by", "two_faced_pivot", "doorway_peer", "reading_chat", "obsession_uncanny"];
+  const MODES = ["natural_watch", "body_horror_scream", "cry_to_smile", "phone_thrash", "noise_startle", "walk_by", "two_faced_pivot", "doorway_peer", "reading_chat", "obsession_uncanny"];
   let snapTimer = 0;
 
   function setActing(m) {
@@ -378,13 +384,16 @@
     selActing.value = m;
     post3d({ type: "setActing", mode: m });
     epMeta.textContent = `nikki_live.glb · ${m} · ${selRig.value}`;
-    statusEl.textContent = `Acting mode: ${m} (55 FACS + articulated 3D eyes + flowing blonde hair).`;
+    statusEl.textContent = `Acting mode: ${m} (55 FACS + articulated 3D eyes + body horror shader).`;
   }
 
   document.getElementById("nextBehBtn").addEventListener("click", () => {
     const idx = (MODES.indexOf(selActing.value) + 1) % MODES.length;
     setActing(MODES[idx]);
   });
+  document.getElementById("screamBtn").addEventListener("click", () => setActing("body_horror_scream"));
+  document.getElementById("crySmileBtn").addEventListener("click", () => setActing("cry_to_smile"));
+  document.getElementById("thrashBtn").addEventListener("click", () => setActing("phone_thrash"));
   document.getElementById("startleBtn").addEventListener("click", () => setActing("noise_startle"));
   document.getElementById("walkBtn").addEventListener("click", () => setActing("walk_by"));
   document.getElementById("pivotBtn").addEventListener("click", () => setActing("two_faced_pivot"));
