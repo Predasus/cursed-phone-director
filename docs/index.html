@@ -3,815 +3,785 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="dark light">
-<title>Cursed Phone Director — Live Horror FX Suite · Procedural OBS Python Script &amp; 16D ML Story Engine</title>
-<meta name="description" content="One loadable OBS Python script. Point it at any video folder while OBS is running for a chat-first, ML-directed procedural horror overlay with a live WebGL2 horror FX suite: Dehancer film pipeline, 6 practical lighting rigs, analog YIQ/VHS tracking, 2-frame subliminal flashes, 12/8 fps shutter-drag and a Live FX Rack.">
+<meta name="color-scheme" content="dark">
+<title>Cursed Phone Director — Live WebGL2 Horror FX for OBS</title>
 <style>
   :root {
     color-scheme: dark;
-    --bg: #07080c;
-    --bg-elev: #0f1119;
-    --card: #131622;
-    --card-2: #181c2b;
-    --border: rgba(255, 255, 255, 0.10);
-    --border-strong: rgba(255, 255, 255, 0.18);
-    --text: #eef0f6;
-    --muted: #9aa3ba;
-    --accent: #9d5cff;
-    --accent-soft: rgba(157, 92, 255, 0.18);
-    --crimson: #e04f62;
-    --crimson-soft: rgba(224, 79, 98, 0.18);
-    --mint: #3dd68c;
-    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-    accent-color: var(--accent);
-    scrollbar-color: #3a4058 #0b0d14;
+    accent-color: #9146ff;
+    --bg: #08090d;
+    --card: #101219;
+    --bdr: #222636;
+    --tx: #eef0f6;
+    --mut: #949cb3;
+    --acc: #9146ff;
+    --acc-hi: #c4b5fd;
+    --red: #e04f5f;
   }
-
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html { scroll-behavior: smooth; }
-  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
-
   body {
-    background:
-      radial-gradient(900px 520px at 14% -8%, rgba(157, 92, 255, 0.16), transparent 62%),
-      radial-gradient(760px 480px at 88% 4%, rgba(224, 79, 98, 0.12), transparent 60%),
-      var(--bg);
-    color: var(--text);
-    font-family: var(--sans);
-    line-height: 1.55;
+    background: radial-gradient(circle at 72% 24%, rgba(145, 70, 255, 0.08), transparent 46%), var(--bg);
+    color: var(--tx);
+    font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     min-height: 100vh;
+    display: flex;
+    flex-direction: column;
   }
-
-  a { color: #c9a7ff; text-decoration: none; }
-  a:hover { text-decoration: underline; }
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
-
-  .wrap { width: min(1120px, calc(100% - 2rem)); margin-inline: auto; }
-
-  /* Header */
+  :where(a, button, input):focus-visible {
+    outline: 2px solid var(--acc-hi);
+    outline-offset: 2px;
+  }
+  .wrap { width: 100%; max-width: 1080px; margin: 0 auto; padding: 0 20px; }
   header {
-    position: sticky; top: 0; z-index: 40;
-    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-    background: rgba(7, 8, 12, 0.78);
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--bdr);
+    padding: 14px 0;
   }
-  .nav {
-    display: flex; align-items: center; justify-content: space-between;
-    gap: 1rem; padding: 0.9rem 0;
+  .hdr-in {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
   }
   .brand {
-    display: flex; align-items: center; gap: 0.65rem;
-    font-weight: 800; letter-spacing: -0.02em; color: var(--text);
-    font-size: 1rem;
-  }
-  .brand-dot {
-    width: 10px; height: 10px; border-radius: 50%;
-    background: var(--crimson); box-shadow: 0 0 12px rgba(224, 79, 98, 0.85);
-  }
-  .nav-links { display: flex; flex-wrap: wrap; align-items: center; gap: 1.15rem; font-size: 0.9rem; }
-  .nav-links a { color: var(--muted); font-weight: 500; }
-  .nav-links a:hover { color: var(--text); text-decoration: none; }
-
-  .btn {
-    display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
-    padding: 0.68rem 1.15rem; border-radius: 10px; font-weight: 650; font-size: 0.92rem;
-    border: 1px solid var(--border-strong); background: var(--card-2); color: var(--text);
-    cursor: pointer; transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
+    font: 700 13px/1 ui-monospace, Consolas, monospace;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--tx);
     text-decoration: none;
   }
-  .btn:hover { background: #22283d; text-decoration: none; }
-  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  .btn.primary:hover { background: #8942f5; }
-  .btn.crimson { background: rgba(224, 79, 98, 0.16); border-color: rgba(224, 79, 98, 0.45); color: #ffd4da; }
-  .btn.crimson:hover { background: rgba(224, 79, 98, 0.26); }
-  .btn.sm { padding: 0.48rem 0.82rem; font-size: 0.82rem; border-radius: 8px; }
+  .hdr-links { display: flex; gap: 16px; font-size: 13px; }
+  .hdr-links a { color: var(--mut); text-decoration: none; }
+  .hdr-links a:hover { color: var(--tx); }
 
-  /* Hero */
+  main { flex: 1; display: flex; align-items: center; padding: 28px 0 24px; }
   .hero {
-    display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(300px, 0.85fr);
-    gap: 2.5rem; align-items: center; padding: 3.4rem 0 2.6rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(300px, 370px);
+    gap: 36px;
+    align-items: start;
   }
-  @media (max-width: 880px) {
-    .hero { grid-template-columns: 1fr; padding-top: 2.2rem; }
+  @media (max-width: 840px) {
+    .hero { grid-template-columns: 1fr; gap: 28px; }
   }
-  .pill {
-    display: inline-flex; align-items: center; gap: 0.5rem;
-    padding: 0.32rem 0.78rem; border-radius: 999px;
-    background: var(--accent-soft); border: 1px solid rgba(157, 92, 255, 0.35);
-    font: 600 0.78rem/1 var(--mono); color: #dac2ff; margin-bottom: 1rem;
-  }
+
   h1 {
-    font-size: clamp(2.1rem, 4.4vw, 3.35rem);
-    line-height: 1.08; letter-spacing: -0.03em; margin-bottom: 1.05rem;
+    font-size: clamp(28px, 4vw, 42px);
+    line-height: 1.08;
+    letter-spacing: -0.025em;
+    margin-bottom: 12px;
   }
-  .hero-lead {
-    font-size: 1.07rem; color: var(--muted); max-width: 56ch; margin-bottom: 1.5rem;
+  .lead {
+    color: var(--mut);
+    font-size: 16px;
+    max-width: 52ch;
+    margin-bottom: 20px;
   }
-  .hero-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1.8rem; }
-
-  .metrics {
-    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.8rem;
+  .cta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 22px;
   }
-  .metric {
-    background: rgba(19, 22, 34, 0.82); border: 1px solid var(--border);
-    border-radius: 12px; padding: 0.85rem 0.95rem;
-  }
-  .metric strong { display: block; font: 800 1.25rem/1.1 var(--mono); color: var(--text); }
-  .metric span { font-size: 0.78rem; color: var(--muted); }
-
-  /* Interactive Phone Simulator */
-  .sim-shell {
-    background: linear-gradient(180deg, #171a27, #0e1018);
-    border: 1px solid var(--border-strong); border-radius: 26px;
-    padding: 14px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.62);
-    max-width: 390px; width: 100%; margin-inline: auto;
-  }
-  .phone-screen {
-    position: relative; aspect-ratio: 9 / 15; width: 100%;
-    border-radius: 18px; overflow: hidden;
-    background: #06070a; border: 1px solid rgba(255, 255, 255, 0.09);
-  }
-  #simCanvas {
-    position: absolute; inset: 0; width: 100%; height: 100%;
-    display: block; opacity: 0; transition: opacity 0.45s ease;
-  }
-  .p-top {
-    position: absolute; top: 0; left: 0; right: 0; z-index: 5;
-    display: flex; justify-content: space-between; align-items: center;
-    padding: 9px 12px; font: 600 10.5px/1 var(--mono); color: var(--muted);
-    background: linear-gradient(180deg, rgba(6,7,10,0.86), transparent);
-  }
-  .p-dot {
-    display: inline-block; width: 6px; height: 6px; border-radius: 50%;
-    background: var(--mint); margin-right: 5px; vertical-align: middle;
-  }
-  .p-dot.haunt { background: var(--crimson); }
-  .p-chat {
-    position: absolute; inset: 32px 0 0 0; z-index: 4;
-    display: flex; flex-direction: column; justify-content: flex-end;
-    padding: 10px; gap: 5px; transition: opacity 0.3s ease;
-  }
-  .p-msg {
-    background: rgba(12, 14, 21, 0.80); border: 1px solid rgba(255,255,255,0.08);
-    border-radius: 10px; padding: 6px 9px; font-size: 12px; line-height: 1.32;
-  }
-  .p-msg b { margin-right: 5px; }
-  .p-story {
-    position: absolute; left: 10px; right: 10px; bottom: 12px; z-index: 6;
-    background: rgba(24, 10, 14, 0.90); border: 1px solid rgba(224, 79, 98, 0.45);
-    border-radius: 12px 12px 12px 4px; padding: 8px 10px;
-    font-size: 12px; opacity: 0; transform: translateY(8px);
-    transition: opacity 0.3s ease, transform 0.3s ease; pointer-events: none;
-  }
-  .p-story.show { opacity: 1; transform: translateY(0); }
-  .p-story small { display: block; font: 700 9.5px/1 var(--mono); color: #f495a1; margin-bottom: 4px; letter-spacing: 0.7px; }
-
-  .sim-hud {
-    margin-top: 11px; display: flex; flex-direction: column; gap: 8px;
-  }
-  .sim-meta {
-    display: flex; justify-content: space-between; align-items: center;
-    font: 600 11px/1.2 var(--mono); color: var(--muted);
-  }
-  .sim-meta strong { color: #d8c2ff; }
-  .sim-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-  .sim-slider-row {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    font: 600 11px/1 var(--mono); color: var(--muted);
-  }
-  .sim-slider-row input[type="range"] { flex: 1; }
-  .sim-recipe {
-    background: #0a0c12; border: 1px solid var(--border); border-radius: 10px;
-    padding: 8px 10px; font: 11px/1.4 var(--mono); color: #bcc6dc;
-  }
-
-  /* Sections */
-  section { padding: 3.1rem 0; border-top: 1px solid var(--border); }
-  .sec-eyebrow {
-    font: 700 0.76rem/1 var(--mono); letter-spacing: 1.4px;
-    text-transform: uppercase; color: #c29dff; margin-bottom: 0.55rem;
-  }
-  h2 { font-size: clamp(1.45rem, 2.8vw, 2.05rem); letter-spacing: -0.02em; margin-bottom: 0.7rem; }
-  .sec-sub { color: var(--muted); max-width: 64ch; margin-bottom: 1.8rem; }
-
-  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem; }
-  .card {
-    background: var(--card); border: 1px solid var(--border);
-    border-radius: 14px; padding: 1.25rem;
-  }
-  .card h3 { font-size: 1.02rem; margin-bottom: 0.45rem; }
-  .card p { font-size: 0.92rem; color: var(--muted); }
-  .card-tag {
-    display: inline-block; font: 700 0.72rem/1 var(--mono);
-    padding: 0.28rem 0.55rem; border-radius: 6px;
-    background: rgba(255, 255, 255, 0.06); color: #d5dbf0; margin-bottom: 0.7rem;
-  }
-
-  /* Visual QA lookbooks & live WebGL2 captures */
-  .qa-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; align-items: start; }
-  .qa-figure {
-    margin: 0; background: var(--card); border: 1px solid var(--border);
-    border-radius: 14px; overflow: hidden; display: flex; flex-direction: column;
-  }
-  .qa-figure.qa-wide { grid-column: 1 / -1; }
-  .qa-figure img { display: block; width: 100%; height: auto; background: #040508; }
-  .qa-figure figcaption { padding: 0.8rem 1rem 0.95rem; font-size: 0.86rem; color: var(--muted); }
-  .qa-figure figcaption strong { display: block; color: var(--text); font-size: 0.92rem; margin-bottom: 0.25rem; }
-
-  /* 5-Act Timeline */
-  .acts { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 0.85rem; }
-  .act {
-    background: linear-gradient(180deg, var(--card), #0d1019);
-    border: 1px solid var(--border); border-radius: 14px; padding: 1.05rem;
-  }
-  .act-clock { font: 700 0.75rem/1 var(--mono); color: #f08a96; margin-bottom: 0.35rem; }
-  .act h3 { font-size: 0.95rem; margin-bottom: 0.35rem; }
-  .act p { font-size: 0.84rem; color: var(--muted); }
-  .act-bar { height: 5px; background: rgba(255,255,255,0.08); border-radius: 99px; margin-top: 0.8rem; overflow: hidden; }
-  .act-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--crimson)); }
-
-  /* Install steps + Accessible Copy Button (Modern Web Guidance pattern) */
-  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; margin-bottom: 1.4rem; }
-  .step {
-    background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 1.2rem;
-  }
-  .step-num {
-    display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px;
-    background: var(--accent-soft); color: #dcc5ff; font: 700 0.85rem/1 var(--mono); margin-bottom: 0.65rem;
-  }
-  .step h3 { font-size: 1rem; margin-bottom: 0.4rem; }
-  .step p { font-size: 0.9rem; color: var(--muted); }
-
-  .copyable {
-    position: relative; background: #0b0d14; border: 1px solid var(--border-strong);
-    border-radius: 12px; margin-top: 0.8rem;
-  }
-  .copyable pre {
-    padding: 0.95rem 3.4rem 0.95rem 1rem; overflow-x: auto;
-    font: 0.86rem/1.45 var(--mono); color: #dbe2f4;
-  }
-  .copy {
-    position: absolute; inset-block-start: 0.55rem; inset-inline-end: 0.55rem;
-    display: inline-flex; align-items: center; gap: 0.4rem;
-  }
-  .copy-button {
-    min-inline-size: 32px; min-block-size: 32px; padding: 0.35rem 0.6rem;
-    border-radius: 8px; border: 1px solid var(--border-strong);
-    background: #1a1f30; color: var(--text); font: 600 0.78rem/1 var(--mono);
+  .btn, button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-block-size: 36px;
+    padding: 7px 14px;
+    border-radius: 8px;
+    border: 1px solid #303750;
+    background: #171a26;
+    color: var(--tx);
+    font: 600 13px/1.2 inherit;
+    text-decoration: none;
     cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
   }
-  .copy-button:hover { background: #262d45; }
-  .copy-button[data-copied] { border-color: var(--mint); color: var(--mint); }
-  .copy-button[data-failed] { border-color: var(--crimson); color: var(--crimson); }
-  .tip {
-    font: 600 0.75rem/1 var(--mono); color: var(--mint);
-    opacity: 0; transition: opacity 0.18s ease; pointer-events: none;
+  .btn:hover, button:hover { background: #22273a; border-color: #465075; }
+  .btn.primary, button[aria-pressed="true"] {
+    background: var(--acc);
+    border-color: var(--acc);
+    color: #fff;
   }
-  .copy-button[data-copied] + .tip,
-  .copy-button[data-failed] + .tip { opacity: 1; }
-  .copy-button[data-failed] + .tip { color: var(--crimson); }
+  .btn.primary:hover { background: #7e36ea; }
 
-  /* Compositor-only Scroll-Driven Card Reveal (Progressive Enhancement) */
-  @media (prefers-reduced-motion: no-preference) {
-    @supports ((animation-timeline: view()) and (animation-range: entry)) {
-      @keyframes reveal-up {
-        from { opacity: 0.15; transform: translateY(18px); }
-        to { opacity: 1; transform: translateY(0); }
-      }
-      .reveal {
-        animation: reveal-up auto linear both;
-        animation-timeline: view();
-        animation-range: entry 0% entry 65%;
-      }
-    }
+  .steps {
+    list-style: decimal inside;
+    background: var(--card);
+    border: 1px solid var(--bdr);
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin-bottom: 14px;
+    display: grid;
+    gap: 8px;
+    font-size: 13.5px;
+    color: #cfd5e6;
   }
+  .steps code {
+    font: 12px/1.3 ui-monospace, Consolas, monospace;
+    background: #181c29;
+    padding: 2px 6px;
+    border-radius: 4px;
+    color: #e6d7ff;
+  }
+  .cli-box {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--card);
+    border: 1px solid var(--bdr);
+    border-radius: 10px;
+    padding: 9px 12px;
+  }
+  .cli-box code {
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+    white-space: nowrap;
+    font: 12px/1.4 ui-monospace, Consolas, monospace;
+    color: #d6def4;
+  }
+  .status-line {
+    min-height: 18px;
+    margin-top: 6px;
+    font: 12px/1.4 ui-monospace, Consolas, monospace;
+    color: var(--mut);
+  }
+
+  /* Live Phone Simulator */
+  .sim-col { display: flex; flex-direction: column; gap: 10px; }
+  .phone {
+    position: relative;
+    width: 100%;
+    max-width: 340px;
+    margin: 0 auto;
+    aspect-ratio: 9 / 16;
+    border-radius: 26px;
+    border: 2px solid #2b3146;
+    background: #050608;
+    overflow: hidden;
+    box-shadow: 0 22px 54px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+  }
+  #gl {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    transition: opacity 0.6s ease;
+  }
+  #gl.snap-out { transition: none; }
+
+  .phone-bar {
+    position: relative;
+    z-index: 4;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 14px;
+    font: 600 11px/1 ui-monospace, Consolas, monospace;
+    color: rgba(240, 243, 250, 0.85);
+    background: linear-gradient(to bottom, rgba(0, 0, 0, 0.68), transparent);
+  }
+  .live-pill { display: inline-flex; align-items: center; gap: 6px; }
+  .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: #22c55e;
+    box-shadow: 0 0 8px #22c55e;
+  }
+  .dot.haunt { background: var(--red); box-shadow: 0 0 8px var(--red); }
+
+  .story-toast {
+    position: absolute;
+    left: 12px; right: 12px; top: 44px;
+    z-index: 4;
+    background: rgba(13, 15, 22, 0.82);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-left: 3px solid var(--red);
+    border-radius: 10px;
+    padding: 8px 10px;
+    font-size: 11.5px;
+    line-height: 1.35;
+    color: #e6eaf6;
+    opacity: 0;
+    transform: translateY(-4px);
+    transition: opacity 0.35s ease, transform 0.35s ease;
+    pointer-events: none;
+  }
+  .story-toast.show { opacity: 1; transform: translateY(0); }
+  .story-toast strong {
+    display: block;
+    font: 700 10px/1.2 ui-monospace, Consolas, monospace;
+    color: #ff99a5;
+    letter-spacing: 0.06em;
+    margin-bottom: 3px;
+  }
+
+  .chat-layer {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    z-index: 4;
+    padding: 28px 12px 12px;
+    background: linear-gradient(to top, rgba(6, 7, 10, 0.94) 55%, transparent);
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 12px;
+    line-height: 1.3;
+    transition: opacity 0.45s ease;
+  }
+  .chat-layer.instant { transition: none; }
+  .chat-row { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9); word-break: break-word; }
+  .chat-u { font-weight: 700; margin-right: 6px; }
+
+  .ctrl-card {
+    background: var(--card);
+    border: 1px solid var(--bdr);
+    border-radius: 12px;
+    padding: 10px;
+    display: grid;
+    gap: 8px;
+  }
+  .preset-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .preset-grid button, .action-row button, .file-btn {
+    padding: 6px 8px;
+    font-size: 11.5px;
+    min-block-size: 34px;
+  }
+  .action-row {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr auto auto;
+    gap: 6px;
+  }
+  .file-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    border: 1px solid #303750;
+    background: #171a26;
+    color: var(--tx);
+    font: 600 11.5px/1.2 inherit;
+    cursor: pointer;
+    text-align: center;
+  }
+  .file-btn:hover { background: #22273a; border-color: #465075; }
+  .sr-only {
+    position: absolute;
+    width: 1px; height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .sliders {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 12px;
+    padding-top: 2px;
+  }
+  .sl-item {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font: 11px/1 ui-monospace, Consolas, monospace;
+    color: var(--mut);
+  }
+  .sl-item label { width: 48px; }
+  .sl-item input[type="range"] { flex: 1; min-width: 0; cursor: pointer; }
 
   footer {
-    border-top: 1px solid var(--border); padding: 2rem 0 3rem;
-    color: var(--muted); font-size: 0.86rem;
-    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem;
+    border-top: 1px solid var(--bdr);
+    padding: 14px 0;
+    font-size: 12.5px;
+    color: var(--mut);
+  }
+  .ftr-in { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+  footer a { color: #c7d0e8; text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+
+  @media (prefers-reduced-motion: reduce) {
+    #gl, .chat-layer, .story-toast, .btn, button { transition: none !important; }
   }
 </style>
 </head>
 <body>
 <header>
-  <div class="wrap nav">
-    <a class="brand" href="#top"><span class="brand-dot" aria-hidden="true"></span>Cursed Phone Director</a>
-    <nav class="nav-links" aria-label="Primary">
-      <a href="#install">Live OBS Install</a>
-      <a href="#story">5-Act Ramp</a>
-      <a href="#engine">ML &amp; Blending</a>
-      <a href="#qa">Visual QA</a>
-      <a class="btn sm primary" href="https://github.com/Predasus/cursed-phone-director">GitHub Repo</a>
+  <div class="wrap hdr-in">
+    <a class="brand" href="#top">Cursed Phone Director v3</a>
+    <nav class="hdr-links" aria-label="Links">
+      <a href="https://github.com/Predasus/cursed-phone-director">GitHub</a>
+      <a href="https://github.com/Predasus/cursed-phone-director/blob/main/README.md">README</a>
     </nav>
   </div>
 </header>
 
-<main id="top" class="wrap">
-  <section class="hero" style="border-top:none;">
-    <div>
-      <div class="pill">v3.0 · LIVE HORROR FX SUITE · DEHANCER FILM · ANALOG YIQ/VHS · 16D ML DIRECTOR</div>
-      <h1>Chat stays clean.<br>The silence ramps a story.</h1>
-      <p class="hero-lead">
-        Drop <strong>one Python file</strong> into a running OBS Studio instance and point it at any folder of videos.
-        A trained neural policy keeps your Twitch chat dominant most of the time, while a 5-pass WebGL2 horror FX suite adds
-        <strong>Dehancer gate weave &amp; silver-halide grain, 6 grounded practical lighting rigs, true analog YIQ/VHS tracking,
-        2-frame subliminal flash inserts, 12/8 fps shutter-drag, rain-on-glass refraction and 35mm halation</strong>
-        — plus a live <strong>FX Rack</strong> in <code>/control</code> — so viewers <strong>never see the same two animations twice</strong>.
+<main id="top">
+  <div class="wrap hero">
+    <section>
+      <h1>Chat stays clean.<br>Horror filters wake in the silence.</h1>
+      <p class="lead">
+        Drop-in OBS Python script (zero pip installs) that runs a live 24 FPS WebGL2 horror filter pipeline on any folder of videos and snaps back to clean Twitch chat in 0&nbsp;ms whenever anyone types.
       </p>
-      <div class="hero-actions">
-        <a class="btn primary" href="https://raw.githubusercontent.com/Predasus/cursed-phone-director/main/cursed_phone_director.py" download>Download cursed_phone_director.py</a>
-        <a class="btn" href="#install">Install While OBS Is Running</a>
-        <a class="btn crimson" href="https://github.com/Predasus/cursed-phone-director">Browse Source &amp; Clips</a>
-      </div>
-      <div class="metrics">
-        <div class="metric"><strong>500 / 500</strong><span>Verified unique blends</span></div>
-        <div class="metric"><strong>94.6% / 0.946</strong><span>ML v3 acc &amp; 16D R&sup2;</span></div>
-        <div class="metric"><strong>Live FX Rack</strong><span>16 live knobs · 0% GPU idle</span></div>
-      </div>
-    </div>
 
-    <!-- Interactive Live Procedural Director Simulator -->
-    <div class="sim-shell" aria-label="Interactive ML Story Director Simulator">
-      <div class="phone-screen">
-        <canvas id="simCanvas"></canvas>
-        <div class="p-top">
-          <span><span id="simDot" class="p-dot"></span>#aegis_and_pred</span>
-          <span id="simClock">03:11</span>
-        </div>
-        <div id="simChat" class="p-chat" aria-live="polite"></div>
-        <div id="simStory" class="p-story" aria-live="polite">
-          <small id="simSender">UNKNOWN</small>
-          <div id="simBody"></div>
-        </div>
+      <div class="cta-row">
+        <a class="btn primary" href="https://raw.githubusercontent.com/Predasus/cursed-phone-director/main/cursed_phone_director.py" download="cursed_phone_director.py">Download cursed_phone_director.py</a>
+        <a class="btn" href="https://github.com/Predasus/cursed-phone-director">View on GitHub</a>
       </div>
 
-      <div class="sim-hud">
-        <div class="sim-meta">
-          <span id="simActLabel">ACT I · SIGNAL NOISE</span>
-          <strong id="simModeLabel">HOLD_CHAT</strong>
+      <ol class="steps">
+        <li>In running OBS: <code>Tools → Scripts → +</code> and load <code>cursed_phone_director.py</code>.</li>
+        <li>Point it at <strong>any video folder</strong> and enter your Twitch channel.</li>
+        <li>Add Browser Source <code>http://127.0.0.1:17865/</code> (live filter rack at <code>/control</code>).</li>
+      </ol>
+
+      <div class="cli-box">
+        <code id="cliCmd">python cursed_phone_director.py --dir ./videos --channel aegis_and_pred</code>
+        <button type="button" id="copyBtn">Copy</button>
+      </div>
+      <div class="status-line" id="statusLine" aria-live="polite">Running live WebGL2 horror shader preview (24 FPS).</div>
+    </section>
+
+    <section class="sim-col" aria-label="Live WebGL2 Filter Demo">
+      <div class="phone">
+        <canvas id="gl" width="320" height="568"></canvas>
+        <div class="phone-bar">
+          <span class="live-pill"><span class="dot haunt" id="liveDot"></span>#aegis_and_pred</span>
+          <span id="clockLabel">03:17</span>
         </div>
-        <div class="sim-slider-row">
-          <label for="arcRange">Stream Time</label>
-          <input id="arcRange" type="range" min="0" max="120" value="18">
-          <span id="arcMin">18m</span>
+        <div class="story-toast" id="storyToast">
+          <strong>CORRIDOR · CAM 02</strong>
+          <span>motion cleared in the doorway 4 seconds ago.</span>
         </div>
-        <div class="sim-controls">
-          <button type="button" class="btn sm primary" id="btnGenEp">Generate Unique Blend</button>
-          <button type="button" class="btn sm" id="btnSimChat">Send Chat (0ms Snap)</button>
-          <button type="button" class="btn sm" id="btnBleed">Subtle Bleed</button>
-          <button type="button" class="btn sm" id="btnPauseSim">Pause Preview</button>
-        </div>
-        <div id="simRecipe" class="sim-recipe">
-          Chat-first mode active · Click "Generate Unique Blend" to watch the ML Director compose a never-repeated recipe.
+        <div class="chat-layer" id="chatLayer">
+          <div class="chat-row"><span class="chat-u" style="color:#60a5fa">NightOwl99</span>wait did the doorway light just dim?</div>
+          <div class="chat-row"><span class="chat-u" style="color:#34d399">Kira_V</span>nah chat is chilling right now</div>
+          <div class="chat-row"><span class="chat-u" style="color:#c084fc">ViceGhost</span>hold on look at the frame edge...</div>
         </div>
       </div>
-    </div>
-  </section>
 
-  <section id="install">
-    <div class="sec-eyebrow">30-SECOND SETUP · NO RESTART REQUIRED</div>
-    <h2>Install While OBS Studio Is Already Running</h2>
-    <p class="sec-sub">
-      No installer executable, no DLL injection, no virtual environments, and zero restarts. OBS Studio's built-in
-      Python 3.11 runtime runs the entire local WebGL2 server and trained ML policy directly from one file.
-    </p>
+      <div class="ctrl-card">
+        <div class="preset-grid" role="group" aria-label="Live Filter Presets">
+          <button type="button" data-preset="film345" aria-pressed="true">3:45 AM Film</button>
+          <button type="button" data-preset="vhs" aria-pressed="false">Analog VHS</button>
+          <button type="button" data-preset="ballast" aria-pressed="false">Dying Ballast</button>
+          <button type="button" data-preset="ir" aria-pressed="false">Porch IR</button>
+          <button type="button" data-preset="subliminal" aria-pressed="false">Subliminal</button>
+          <button type="button" data-preset="clean" aria-pressed="false">Clean Chat</button>
+        </div>
 
-    <div class="steps">
-      <article class="step reveal">
-        <div class="step-num">1</div>
-        <h3>Load the Script in Running OBS</h3>
-        <p>Open <strong>Tools &rarr; Scripts &rarr; <code>+</code></strong> and select <code>cursed_phone_director.py</code>. It boots a lightweight loopback server immediately.</p>
-      </article>
-      <article class="step reveal">
-        <div class="step-num">2</div>
-        <h3>Point at Any Video Folder</h3>
-        <p>Choose your <strong>Media Directory</strong> (the bundled <code>clips/</code> pack or any folder of <code>.mp4</code>/<code>.webm</code>/<code>.mov</code> files) and set your Twitch channel.</p>
-      </article>
-      <article class="step reveal">
-        <div class="step-num">3</div>
-        <h3>Attach Browser Source Live</h3>
-        <p>Click <strong>Create / Update OBS Browser Source (Live)</strong> inside the Scripts panel — or point any Browser Source at the loopback URL below.</p>
-      </article>
-    </div>
+        <div class="action-row">
+          <button type="button" id="chatSnapBtn">Send Chat (0ms Snap)</button>
+          <label class="file-btn" for="vidFile">Load Video</label>
+          <input class="sr-only" id="vidFile" type="file" accept="video/*">
+          <button type="button" id="camBtn" aria-pressed="false">Cam</button>
+          <button type="button" id="pauseBtn" aria-pressed="false">Pause</button>
+        </div>
 
-    <div class="copyable">
-      <span class="copy">
-        <button type="button" class="copy-button" command="--copy" commandfor="obsSourceUrl" aria-label="Copy OBS Browser Source URL">Copy</button>
-        <span class="tip" role="status"></span>
-      </span>
-      <pre tabindex="0"><code id="obsSourceUrl">http://127.0.0.1:17865/?transparent=1</code></pre>
-    </div>
-
-    <div class="copyable">
-      <span class="copy">
-        <button type="button" class="copy-button" command="--copy" commandfor="cliCmd" aria-label="Copy standalone terminal command">Copy</button>
-        <span class="tip" role="status"></span>
-      </span>
-      <pre tabindex="0"><code id="cliCmd">python cursed_phone_director.py --dir ./clips --channel aegis_and_pred --port 17865</code></pre>
-    </div>
-  </section>
-
-  <section id="story">
-    <div class="sec-eyebrow">PROCEDURAL 5-ACT NARRATIVE ARC</div>
-    <h2>Moderately Cursed. Gradually Escalating.</h2>
-    <p class="sec-sub">
-      A hard rolling duty-cycle ceiling keeps live Twitch chat dominant most of the stream while quiet pauses quietly
-      weave a connected 5-Act story using real viewer names remembered from earlier in chat.
-    </p>
-
-    <div class="acts">
-      <article class="act reveal">
-        <div class="act-clock">03:11 · 0–18%</div>
-        <h3>Act I · Signal Noise</h3>
-        <p>Chat stays 90%+ untouched. Rare soft bleeds behind readable glass and innocuous misdelivered texts.</p>
-        <div class="act-bar"><i style="width:20%"></i></div>
-      </article>
-      <article class="act reveal">
-        <div class="act-clock">03:14 · 18–40%</div>
-        <h3>Act II · Watching</h3>
-        <p>Subtle doorway and peephole double exposures; quiet notifications begin referencing live chatters.</p>
-        <div class="act-bar"><i style="width:40%"></i></div>
-      </article>
-      <article class="act reveal">
-        <div class="act-clock">03:17 · 40–65%</div>
-        <h3>Act III · Pattern Break</h3>
-        <p>Luma-ghost video blending, <strong>analog YIQ/VHS tracking begins</strong>, glass condensation whispers, callbacks to Act I.</p>
-        <div class="act-bar"><i style="width:60%"></i></div>
-      </article>
-      <article class="act reveal">
-        <div class="act-clock">03:19 · 65–85%</div>
-        <h3>Act IV · Intrusion</h3>
-        <p>Grounded practical rigs (3:45 AM bedroom, dying ballast, porch IR), <strong>2-frame subliminal flashes</strong> + <strong>12/8 fps shutter-drag</strong> peaks, keyword reactions.</p>
-        <div class="act-bar"><i style="width:80%"></i></div>
-      </article>
-      <article class="act reveal">
-        <div class="act-clock">03:22 · 85–100%</div>
-        <h3>Act V · Signal Stays</h3>
-        <p>Coherent payoff tying viewers &amp; clues together: <strong>uncanny clips unlocked</strong>, Dehancer gate weave, VHS tracking &amp; subliminal peaks before seeding a fresh chapter.</p>
-        <div class="act-bar"><i style="width:100%"></i></div>
-      </article>
-    </div>
-  </section>
-
-  <section id="engine">
-    <div class="sec-eyebrow">v3.0 LIVE HORROR FX SUITE &amp; ZERO-REPEAT ENGINE</div>
-    <h2>Dehancer Film · DaVinci Shadow Grade · Analog YIQ/VHS · Horror Editorial Cadence</h2>
-    <p class="sec-sub">
-      Runs straight inside OBS with zero pip installs — automatically pairing precomputed RGB Normal+Depth geometry
-      sidecars (via <code>fringe_relight_lab.py</code> / Depth Anything V2 ONNX) or falling back seamlessly to real-time GPU
-      screen-space normal reconstruction on any raw video folder. Every knob is live-overridable from the
-      <strong>Live FX Rack</strong> at <code>http://127.0.0.1:17865/control</code>.
-    </p>
-
-    <div class="cards">
-      <article class="card reveal">
-        <span class="card-tag">PASS 5 · DEHANCER FILM PIPELINE</span>
-        <h3>Gate Weave, Silver-Halide Grain &amp; Halation</h3>
-        <p>
-          True low-frequency film-gate micro-drift (0.4–1.2 px + sprocket knock), luminance-weighted silver-halide grain
-          (strong in the shadow toe, clean in midtones), and highlight-keyed 35mm red-orange halation
-          (<code>smoothstep 0.62–0.96</code> — never washes out shadows).
-        </p>
-      </article>
-      <article class="card reveal">
-        <span class="card-tag">PASS 2 · DAVINCI SHADOW CONCEALMENT</span>
-        <h3>6 Grounded Practical Lighting Rigs</h3>
-        <p>
-          <code>bedroom_345am</code> · <code>nightstand_tungsten</code> · <code>hallway_door_crack</code> ·
-          <code>phone_screen_glow</code> (OLED underlight brightens on chat) · <code>dying_ballast</code>
-          (stochastic voltage dips) · <code>porch_ir_0317</code> (night-vision mono + eye specular glint) — with
-          selective skin-tone preservation and velvet toe crush.
-        </p>
-      </article>
-      <article class="card reveal">
-        <span class="card-tag">PASS 2a + 5 · TRUE ANALOG YIQ / VHS</span>
-        <h3>Chroma Delay &amp; Head-Switching Noise</h3>
-        <p>
-          Luma stays razor-sharp with analog ringing while chroma is horizontally delayed — zero rainbow RGB fringing.
-          Act III–V adds an intermittent bottom-edge 3% head-switching noise bar and a rare drifting tape roll band.
-        </p>
-      </article>
-      <article class="card reveal">
-        <span class="card-tag">EDITORIAL CADENCE · ACT IV–V PEAKS</span>
-        <h3>Subliminal Flashes &amp; Shutter-Drag Drop</h3>
-        <p>
-          One <strong>2-frame subliminal flash insert</strong> per climax (Deck B high-contrast dark frame, ~83 ms @ 24 fps) and a
-          <strong>12 / 8 fps shutter-drag</strong> step-hold window with subtle time-echo ghosting. Uncanny clips
-          (<code>*uncanny*</code>) are strictly gated to Act IV–V.
-        </p>
-      </article>
-      <article class="card reveal">
-        <span class="card-tag">PASS 1–2 · OPTICAL FLOW + 3D RELIGHTING</span>
-        <h3>Motion Advection &amp; Volumetric God Rays</h3>
-        <p>
-          Half-res GPU Horn-Schunck / Lucas-Kanade optical flow drives liquid datamosh and phosphor trails; an orbiting
-          practical key light pools across 3D normals &amp; depth with Fresnel hard rims, SSAO and 14-step raymarched shafts.
-        </p>
-      </article>
-      <article class="card reveal">
-        <span class="card-tag">PASS 3–5 · OPTICS &amp; FILMIC ACES</span>
-        <h3>Rain Refraction, 8 Grounded Grades &amp; ACES</h3>
-        <p>
-          Dual Kawase 4-tap HDR bloom, dual-layer physical rain-on-glass droplet refraction, frosted condensation, hairline
-          crack ray, Narkowicz ACES tonemapping and 8 grounded film-stock LUTs from <code>sodium_night</code> to <code>silver_bleach</code>.
-        </p>
-      </article>
-      <article class="card reveal">
-        <span class="card-tag">TRAINED v3 MLP · 20,000 SCENARIOS</span>
-        <h3>16D Neural Director + 20D Novelty</h3>
-        <p>
-          Two <code>scikit-learn</code> MLPs (<code>94.6%</code> policy accuracy, <code>R&sup2; = 0.9457</code>) drive 16 continuous
-          film / lighting / graphics outputs across 10 GPU blends, 8 LUTs &amp; 6 practical rigs against a 128-episode cosine
-          novelty guard — verified <strong>500 / 500 unique</strong> at 0% idle GPU.
-        </p>
-      </article>
-      <article class="card reveal">
-        <span class="card-tag">LIVE FX RACK · /control</span>
-        <h3>Every Knob, Live Over 600 ms</h3>
-        <p>
-          16 live sliders (dread, grain, halation, weave, VHS, chroma, crush, skin, relight, god rays, rain, condensation,
-          crack, scanlines, vignette, flow warp) + LUT / rig / blend / shutter overrides + a manual
-          <strong>Fire 2-Frame Subliminal Flash</strong> trigger. AUTO = the director drives it; drag to pin it live.
-        </p>
-      </article>
-    </div>
-  </section>
-
-  <section id="qa">
-    <div class="sec-eyebrow">VISUAL QA · LIVE CHROME CAPTURES &amp; LOOKBOOKS</div>
-    <h2>Verified Live in WebGL2 — 19 / 19 Checks, Zero Console Errors</h2>
-    <p class="sec-sub">
-      Every v3.0 pass is driven end-to-end in headless Chrome by <code>scripts/qa_live_chrome.mjs</code>
-      (<a href="qa/qa_live_report.json"><code>docs/qa/qa_live_report.json</code></a>): shader compilation, Normal+Depth sidecar
-      streaming, shutter-drag step-hold, the 2-frame subliminal flash (manual + auto-scheduled), live <code>/api/fx</code>
-      overrides reaching the overlay, and the <code>/control</code> Live FX Rack.
-    </p>
-    <div class="qa-grid">
-      <figure class="qa-figure qa-wide">
-        <img src="qa/lookbook_v3_rigs.png" alt="Six-panel lookbook of the v3.0 practical lighting rigs rendered through the live WebGL2 pipeline" loading="lazy">
-        <figcaption><strong>6 Grounded Practical Lighting Rigs</strong> bedroom_345am · nightstand_tungsten · hallway_door_crack · phone_screen_glow · dying_ballast · porch_ir_0317 — captured straight from the live overlay shaders.</figcaption>
-      </figure>
-      <figure class="qa-figure qa-wide">
-        <img src="qa/lookbook_v3_luts.png" alt="Eight-panel lookbook of the v3.0 grounded film-stock LUT grades" loading="lazy">
-        <figcaption><strong>8 Grounded Film-Stock LUTs</strong> sodium_night · ir_porch · moonlight_steel · tungsten_warm · dead_crt · muted_crimson · gta_vice_noir · silver_bleach.</figcaption>
-      </figure>
-      <figure class="qa-figure">
-        <img src="qa/qa_live_act2_natural.png" alt="Live overlay at Act II in natural MODERATE_HAUNT mode with the phone_screen_glow rig" loading="lazy">
-        <figcaption><strong>Act II · Natural Haunt</strong> MODERATE_HAUNT, phone_screen_glow OLED underlight, Normal+Depth relight active, story card live.</figcaption>
-      </figure>
-      <figure class="qa-figure">
-        <img src="qa/qa_live_act5_auto.png" alt="Live overlay at Act V STORY_CLIMAX on auto with shutter-drag and subliminal flash armed" loading="lazy">
-        <figcaption><strong>Act V · STORY_CLIMAX (auto)</strong> Shutter-drag step-hold armed, 2-frame subliminal insert scheduled, VHS head-switch + tracking active.</figcaption>
-      </figure>
-      <figure class="qa-figure">
-        <img src="qa/qa_live_act5_climax_fx.png" alt="Live overlay at Act V with Live FX Rack overrides pinned through the API" loading="lazy">
-        <figcaption><strong>Act V · Live FX Rack Pinned</strong> Overrides pushed through <code>/api/fx</code> (grain 0.34 · halation 0.50 · weave 0.60 · VHS 0.55 · crush 0.50 · skin 0.70) picked up by the overlay within 600 ms.</figcaption>
-      </figure>
-      <figure class="qa-figure">
-        <img src="qa/qa_control_fx_rack.png" alt="The /control console showing the Live FX Rack with sixteen sliders and four override selects" loading="lazy">
-        <figcaption><strong>/control · Live FX Rack</strong> 16 sliders + 4 enum overrides + Fire 2-Frame Subliminal Flash, showing live AUTO values from the director.</figcaption>
-      </figure>
-    </div>
-  </section>
+        <div class="sliders">
+          <div class="sl-item"><label for="sGrain">Grain</label><input id="sGrain" type="range" min="0" max="1" step="0.01" value="0.34"></div>
+          <div class="sl-item"><label for="sVhs">VHS</label><input id="sVhs" type="range" min="0" max="1" step="0.01" value="0.16"></div>
+          <div class="sl-item"><label for="sFlicker">Flicker</label><input id="sFlicker" type="range" min="0" max="1" step="0.01" value="0.22"></div>
+          <div class="sl-item"><label for="sRain">Rain</label><input id="sRain" type="range" min="0" max="1" step="0.01" value="0.28"></div>
+        </div>
+      </div>
+    </section>
+  </div>
 </main>
 
-<footer class="wrap">
-  <span>Cursed Phone Director · MIT License · Built by <a href="https://github.com/Predasus">Predasus</a></span>
-  <span><a href="https://github.com/Predasus/cursed-phone-director">Source Code</a> · <a href="https://github.com/Predasus/cursed-phone-director/blob/main/train_director_ml.py">ML Trainer</a> · <a href="qa/qa_live_report.json">v3.0 QA Report</a></span>
+<footer>
+  <div class="wrap ftr-in">
+    <span>100% Python 3.11 stdlib · WebGL2 24 FPS · 0% GPU when chat is active</span>
+    <span>
+      <a href="https://github.com/Predasus/cursed-phone-director/blob/main/cursed_phone_director.py">Source</a> ·
+      <a href="https://github.com/Predasus/cursed-phone-director/blob/main/LICENSE">MIT License</a>
+    </span>
+  </div>
 </footer>
 
 <script>
 (() => {
-  "use strict";
-
-  // Accessible Copy Button (Invoker Commands + click fallback + VoiceOver repeated-message guard)
-  const timers = new WeakMap();
-  let lastAnnounced = "";
-  function report(button, ok) {
-    const tip = button.nextElementSibling;
-    clearTimeout(timers.get(button));
-    button.removeAttribute("data-copied");
-    button.removeAttribute("data-failed");
-    let msg = ok ? "Copied" : "Copy failed";
-    if (msg === lastAnnounced) msg += "\u00A0";
-    lastAnnounced = msg;
-    tip.textContent = "";
-    void button.offsetWidth;
-    button.setAttribute(ok ? "data-copied" : "data-failed", "");
-    requestAnimationFrame(() => (tip.textContent = msg));
-    timers.set(button, setTimeout(() => {
-      button.removeAttribute("data-copied");
-      button.removeAttribute("data-failed");
-      tip.textContent = "";
-    }, 2000));
-  }
-  async function copy(button, target) {
-    const text = target.matches("input, textarea") ? target.value : target.innerText.trim();
-    if (!text) return;
+  const statusEl = document.getElementById("statusLine");
+  const copyBtn = document.getElementById("copyBtn");
+  copyBtn.addEventListener("click", async () => {
     try {
-      await navigator.clipboard.writeText(text);
-      report(button, true);
+      await navigator.clipboard.writeText(document.getElementById("cliCmd").textContent);
+      statusEl.textContent = "Copied CLI command to clipboard.";
     } catch {
-      report(button, false);
+      statusEl.textContent = "Copy ready: select the command above.";
+    }
+  });
+
+  // Procedural dark hallway doorway feed (default live source so WebGL2 shaders run on load)
+  const srcCanvas = document.createElement("canvas");
+  srcCanvas.width = 270;
+  srcCanvas.height = 480;
+  const sctx = srcCanvas.getContext("2d");
+
+  const videoEl = document.createElement("video");
+  videoEl.muted = true;
+  videoEl.loop = true;
+  videoEl.playsInline = true;
+  let sourceMode = "procedural"; // "procedural" | "video" | "webcam"
+  let activeStream = null;
+  let activeBlobUrl = "";
+
+  function drawProceduralDoorway(t) {
+    const w = srcCanvas.width, h = srcCanvas.height;
+    sctx.fillStyle = "#06070a";
+    sctx.fillRect(0, 0, w, h);
+
+    // Subtle breathing doorway light shaft
+    const crackX = w * 0.48 + Math.sin(t * 0.45) * 3.0;
+    const shaft = sctx.createLinearGradient(crackX - 18, 0, crackX + 90, 0);
+    shaft.addColorStop(0, "rgba(255,190,125,0.02)");
+    shaft.addColorStop(0.22, "rgba(255,196,138,0.34)");
+    shaft.addColorStop(0.65, "rgba(110,145,195,0.12)");
+    shaft.addColorStop(1, "rgba(6,8,12,0.0)");
+    sctx.fillStyle = shaft;
+    sctx.fillRect(crackX - 18, 28, 120, h - 56);
+
+    // Faint shadowed figure behind door edge (peering, subtle sway)
+    const sway = Math.sin(t * 0.7) * 2.5;
+    const hx = crackX + 18 + sway;
+    const hy = h * 0.36 + Math.cos(t * 0.5) * 1.8;
+    sctx.fillStyle = "rgba(18, 20, 28, 0.92)";
+    sctx.beginPath();
+    sctx.ellipse(hx, hy, 28, 36, 0, 0, Math.PI * 2);
+    sctx.fill();
+    sctx.beginPath();
+    sctx.ellipse(hx + 4, hy + 88, 52, 74, 0, 0, Math.PI * 2);
+    sctx.fill();
+
+    // Subtle rim light + single faint eye catchlight in the doorway crack
+    const eyeGlow = 0.35 + 0.25 * Math.sin(t * 1.3);
+    sctx.fillStyle = `rgba(215, 228, 245, ${eyeGlow.toFixed(3)})`;
+    sctx.beginPath();
+    sctx.arc(hx - 8, hy - 4, 1.9, 0, Math.PI * 2);
+    sctx.fill();
+
+    // Hard dark foreground door edge on the left
+    const doorGrad = sctx.createLinearGradient(0, 0, crackX, 0);
+    doorGrad.addColorStop(0, "#030406");
+    doorGrad.addColorStop(0.92, "#090a0f");
+    doorGrad.addColorStop(1, "#1d1816");
+    sctx.fillStyle = doorGrad;
+    sctx.fillRect(0, 0, crackX, h);
+
+    // Floating dust motes inside the shaft
+    sctx.fillStyle = "rgba(255, 220, 180, 0.28)";
+    for (let i = 0; i < 16; i++) {
+      const mx = crackX + ((i * 37 + t * 9) % 72);
+      const my = ((i * 61 + t * (6 + (i % 4))) % (h - 60)) + 30;
+      sctx.fillRect(mx, my, 1.4, 1.4);
     }
   }
-  if ("CommandEvent" in window) {
-    document.addEventListener("command", (e) => {
-      if (e.command === "--copy") copy(e.source, e.target);
-    }, true);
-  } else {
-    document.addEventListener("click", (e) => {
-      if (e.defaultPrevented) return;
-      const btn = e.target.closest('button[command="--copy"]');
-      if (!btn) return;
-      const tgt = document.getElementById(btn.getAttribute("commandfor"));
-      if (tgt) copy(btn, tgt);
+
+  // Real WebGL2 Horror Post Pipeline (matches cursed_phone_director.py v3.0)
+  const canvas = document.getElementById("gl");
+  const gl = canvas.getContext("webgl2", { alpha: true, antialias: false });
+  const VS = `#version 300 es
+    out vec2 vUv;
+    void main() {
+      vec2 p = vec2((gl_VertexID == 1) ? 3.0 : -1.0, (gl_VertexID == 2) ? 3.0 : -1.0);
+      vUv = p * 0.5 + 0.5;
+      gl_Position = vec4(p, 0.0, 1.0);
+    }`;
+  const FS = `#version 300 es
+    precision highp float;
+    in vec2 vUv; out vec4 outCol;
+    uniform sampler2D uTex;
+    uniform float uTime, uGrain, uVhs, uFlicker, uRain, uHalation, uCrush, uPulse, uSubFlash;
+    uniform int uLut;
+    uniform vec2 uRes;
+
+    float hash21(vec2 p) {
+      p = fract(p * vec2(123.34, 456.21));
+      p += dot(p, p + 45.32);
+      return fract(p.x * p.y);
+    }
+    vec3 rainLayer(vec2 uv, float t, float scale) {
+      vec2 st = uv * vec2(scale * 0.56, scale);
+      st.y += t * 0.22;
+      vec2 id = floor(st);
+      float n = hash21(id);
+      t += n * 6.2831;
+      float x = (n - 0.5) * 0.70;
+      float y = -sin(t + sin(t) * 0.5) * 0.40;
+      vec2 gv = fract(st) - 0.5;
+      vec2 dp = (gv - vec2(x, y)) / vec2(1.0, 1.6);
+      float drop = smoothstep(0.068, 0.025, length(dp));
+      return vec3(dp * drop * 1.8, drop);
+    }
+    vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
+
+    void main() {
+      vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
+      // 1. Dehancer Gate Weave
+      vec2 weave = vec2(sin(uTime * 3.7), cos(uTime * 4.9)) * (0.9 / max(uRes, vec2(180.0)));
+      uv = clamp(uv + weave, 0.002, 0.998);
+
+      // 2. Red Giant Analog VHS Tracking + Bottom Head-Switching Tear
+      float tapeNoise = 0.0;
+      if (uVhs > 0.03) {
+        float headBar = smoothstep(0.045, 0.0, 1.0 - uv.y);
+        float tear = (hash21(vec2(floor(uv.y * 160.0), floor(uTime * 24.0))) - 0.5) * 0.05 * headBar * uVhs;
+        float band = exp(-pow(((1.0 - uv.y) - fract(uTime * 0.16)) * 18.0, 2.0));
+        float jitter = sin(uv.y * 85.0 + uTime * 30.0) * 0.006 * band * uVhs;
+        uv.x = clamp(uv.x + tear + jitter, 0.002, 0.998);
+        float row = hash21(vec2(floor(uv.y * 220.0), floor(uTime * 18.0)));
+        tapeNoise = step(0.9965 - 0.004 * uVhs, row) * (0.25 + 0.45 * headBar) * uVhs;
+      }
+
+      // 3. Rain-on-Glass Refraction
+      vec2 rOff = vec2(0.0);
+      float rMask = 0.0;
+      if (uRain > 0.03) {
+        vec3 r1 = rainLayer(vUv, uTime * 0.85, 6.5);
+        vec3 r2 = rainLayer(vUv + vec2(0.37, 0.19), uTime * 0.62, 11.0);
+        rOff = (r1.xy * 0.022 + r2.xy * 0.013) * uRain;
+        rMask = clamp((r1.z + r2.z * 0.55) * uRain, 0.0, 1.0);
+      }
+      vec2 dUv = clamp(uv + rOff, 0.002, 0.998);
+
+      // YIQ horizontal chroma lag + rain dispersion
+      float disp = rMask * 0.002 + uVhs * 0.0038;
+      vec3 col = vec3(
+        texture(uTex, clamp(dUv + vec2(disp, 0.0), 0.002, 0.998)).r,
+        texture(uTex, dUv).g,
+        texture(uTex, clamp(dUv - vec2(disp * 1.15, 0.0), 0.002, 0.998)).b
+      );
+      col += vec3(0.76, 0.78, 0.82) * tapeNoise;
+
+      // 4. Kodak 35mm Highlight Halation + Chat-Reactive OLED Pulse
+      float l = dot(col, vec3(0.299, 0.587, 0.114));
+      col += col * vec3(1.25, 0.80, 0.62) * smoothstep(0.35, 0.85, l) * uHalation * 0.48;
+      col += vec3(0.50, 0.72, 1.0) * uPulse * 0.24 * smoothstep(0.08, 0.55, l);
+      col += vec3(0.55, 0.65, 0.78) * rMask * 0.12;
+
+      // 5. Subliminal 2-frame inversion pulse
+      if (uSubFlash > 0.05) {
+        col = mix(col, vec3(pow(l, 1.2) * 1.5), uSubFlash * 0.85);
+      }
+
+      // 6. Sapphire Dying-Ballast Voltage Dimming
+      if (uFlicker > 0.03) {
+        float dip = smoothstep(0.72, 0.98, sin(uTime * 17.3) * sin(uTime * 29.1 + 1.4)) * 0.36 * uFlicker;
+        col *= clamp(1.0 - dip, 0.52, 1.05);
+      }
+
+      // 7. DaVinci Shadow Concealment + ACES + Grade LUT
+      col = pow(max(col, vec3(0.0)), vec3(1.0 + uCrush * 0.48));
+      col = aces(col * 1.15);
+      float lg = dot(col, vec3(0.299, 0.587, 0.114));
+      if (uLut == 1) col = mix(vec3(lg * 0.90), col, 0.45);                                // dead_crt
+      else if (uLut == 2) col = vec3(lg * 0.58, lg * 1.12, lg * 0.72);                    // ir_porch
+      else if (uLut == 3) col = mix(vec3(lg * lg * 1.3 + lg * 0.1), col, 0.44);           // silver_bleach
+
+      // 8. Dehancer Shadow-Weighted Silver-Halide Grain + Vignette
+      float gr = (hash21(gl_FragCoord.xy + fract(uTime * 11.7) * 90.0) - 0.5) * uGrain * 0.25 * (0.45 + 0.95 * (1.0 - lg));
+      float vig = 1.0 - smoothstep(0.32, 1.02, length((vUv - 0.5) * vec2(1.15, 1.0)));
+      outCol = vec4(clamp((col + gr) * (0.28 + 0.72 * vig), 0.0, 1.0), 1.0);
+    }`;
+
+  let prog = null, tex = null, u = {};
+  if (gl) {
+    const mk = (type, src) => {
+      const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s));
+      return s;
+    };
+    prog = gl.createProgram();
+    gl.attachShader(prog, mk(gl.VERTEX_SHADER, VS));
+    gl.attachShader(prog, mk(gl.FRAGMENT_SHADER, FS));
+    gl.linkProgram(prog);
+    for (const k of ["uTex","uTime","uGrain","uVhs","uFlicker","uRain","uHalation","uCrush","uPulse","uSubFlash","uLut","uRes"]) {
+      u[k] = gl.getUniformLocation(prog, k);
+    }
+    tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  }
+
+  const PRESETS = {
+    film345:    { grain: 0.34, vhs: 0.16, flicker: 0.22, rain: 0.28, hal: 0.36, crush: 0.42, lut: 3, op: 0.92, chatOp: 0.56, clock: "03:17" },
+    vhs:        { grain: 0.42, vhs: 0.78, flicker: 0.30, rain: 0.12, hal: 0.28, crush: 0.34, lut: 1, op: 0.95, chatOp: 0.50, clock: "03:18" },
+    ballast:    { grain: 0.32, vhs: 0.20, flicker: 0.85, rain: 0.20, hal: 0.54, crush: 0.48, lut: 0, op: 0.94, chatOp: 0.48, clock: "03:21" },
+    ir:         { grain: 0.38, vhs: 0.26, flicker: 0.14, rain: 0.34, hal: 0.44, crush: 0.38, lut: 2, op: 0.96, chatOp: 0.48, clock: "03:24" },
+    subliminal: { grain: 0.44, vhs: 0.42, flicker: 0.46, rain: 0.18, hal: 0.52, crush: 0.58, lut: 3, op: 0.96, chatOp: 0.42, clock: "03:29" },
+    clean:      { grain: 0.0,  vhs: 0.0,  flicker: 0.0,  rain: 0.0,  hal: 0.0,  crush: 0.0,  lut: 0, op: 0.0,  chatOp: 1.0,  clock: "03:11" },
+  };
+
+  let curPreset = "film345";
+  let state = { ...PRESETS.film345 };
+  let pulse = 0.0, paused = false, snapTimer = 0, subFlash = 0.0, lastTick = 0, elapsed = 0;
+
+  const sGrain = document.getElementById("sGrain");
+  const sVhs = document.getElementById("sVhs");
+  const sFlicker = document.getElementById("sFlicker");
+  const sRain = document.getElementById("sRain");
+  const chatLayer = document.getElementById("chatLayer");
+  const liveDot = document.getElementById("liveDot");
+  const clockLabel = document.getElementById("clockLabel");
+  const storyToast = document.getElementById("storyToast");
+
+  function applyPreset(name) {
+    curPreset = name;
+    const p = PRESETS[name] || PRESETS.film345;
+    state = { ...p };
+    sGrain.value = p.grain; sVhs.value = p.vhs; sFlicker.value = p.flicker; sRain.value = p.rain;
+    document.querySelectorAll("[data-preset]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.preset === name)));
+    canvas.classList.remove("snap-out");
+    canvas.style.opacity = String(p.op);
+    chatLayer.classList.remove("instant");
+    chatLayer.style.opacity = String(p.chatOp);
+    clockLabel.textContent = p.clock;
+    liveDot.classList.toggle("haunt", name !== "clean");
+    storyToast.classList.toggle("show", name !== "clean");
+    if (name === "subliminal") subFlash = 1.0;
+  }
+
+  document.querySelectorAll("[data-preset]").forEach(btn => {
+    btn.addEventListener("click", () => { clearTimeout(snapTimer); applyPreset(btn.dataset.preset); });
+  });
+  for (const [el, key] of [[sGrain, "grain"], [sVhs, "vhs"], [sFlicker, "flicker"], [sRain, "rain"]]) {
+    el.addEventListener("input", () => {
+      state[key] = parseFloat(el.value);
+      if (curPreset === "clean") applyPreset("film345");
     });
   }
 
-  // Interactive Live Phone & ML Director Simulator
-  const simCanvas = document.getElementById("simCanvas");
-  const ctx = simCanvas.getContext("2d");
-  const simChat = document.getElementById("simChat");
-  const simStory = document.getElementById("simStory");
-  const simSender = document.getElementById("simSender");
-  const simBody = document.getElementById("simBody");
-  const simDot = document.getElementById("simDot");
-  const simClock = document.getElementById("simClock");
-  const simActLabel = document.getElementById("simActLabel");
-  const simModeLabel = document.getElementById("simModeLabel");
-  const simRecipe = document.getElementById("simRecipe");
-  const arcRange = document.getElementById("arcRange");
-  const arcMin = document.getElementById("arcMin");
-  const btnPause = document.getElementById("btnPauseSim");
-
-  const ACTS = [
-    { act:1, clock:"03:11", code:"ACT I · SIGNAL NOISE", sender:"NO CALLER ID", line:"hey — did you leave the porch light on?" },
-    { act:2, clock:"03:14", code:"ACT II · WATCHING", sender:"FRONT DOOR", line:"nightowl_99 saw it first. check behind the glass." },
-    { act:3, clock:"03:17", code:"ACT III · PATTERN BREAK", sender:"03:17 · ARCHIVE", line:"remember that 03:11 porch alert? it never closed. — VHS tracking online" },
-    { act:4, clock:"03:19", code:"ACT IV · INTRUSION", sender:"PORCH IR · 03:17", line:"person standing still — 14 minutes. staring at the lens. — 12 fps shutter-drag + 2-frame flash" },
-    { act:5, clock:"03:22", code:"ACT V · THE SIGNAL STAYS", sender:"INSIDE DISPLAY", line:"as long as someone keeps typing in chat, it stays behind the glass. — uncanny clips unlocked" },
+  const SIM_MSGS = [
+    ["aegis_fan", "yo did something just move in the doorway??", "#60a5fa"],
+    ["pred_mod", "chill chat is active, snap back!", "#34d399"],
+    ["lucia_keys", "why did the clock jump to 03:24", "#c084fc"],
+    ["vhs_drifter", "that tape tear looked way too real", "#fbbf24"],
   ];
-  const CLIPS = [
-    "01_bedroom_doorway.mp4","02_peephole_hallway.mp4","03_porch_ir_0317.mp4",
-    "04_phone_glass_watcher.mp4","05_clinical_smile_dread.mp4","06_silent_whisper_glass.mp4",
-    "07_venetian_blinds_shush.mp4","08_hereditary_corner_shadow.mp4","09_rainy_grief_quiver.mp4","10_interrogation_cone_signal.mp4"
-  ];
-  const BLENDS = ["luma_ghost","double_exposure","screen_haunt","multiply_shadow","crt_interlace","noise_dissolve","temporal_echo","vignette_portal","optical_flow_mosh","motion_relight_trail"];
-  const RIGS = ["bedroom_345am","nightstand_tungsten","hallway_door_crack","phone_screen_glow","dying_ballast","porch_ir_0317"];
-  const LUTS = [
-    { name:"sodium_night", hue:34, sat:42 },
-    { name:"ir_porch", hue:132, sat:36 },
-    { name:"moonlight_steel", hue:212, sat:32 },
-    { name:"tungsten_warm", hue:32, sat:38 },
-    { name:"dead_crt", hue:210, sat:18 },
-    { name:"muted_crimson", hue:352, sat:38 },
-    { name:"gta_vice_noir", hue:186, sat:44 },
-    { name:"silver_bleach", hue:212, sat:12 },
-  ];
-  const CHAT_SAMPLE = [
-    ["aegis_fan","#a78bfa","chat looks super crisp on the phone"],
-    ["nightowl_99","#60a5fa","wait did the background just breathe??"],
-    ["pred_mod","#34d399","nah you're seeing things lol"],
-    ["neon_keys","#fbbf24","love that chat snaps back immediately"],
-    ["vhs_drifter","#f472b6","03:17 on the phone clock monkaS"],
-  ];
+  let simIdx = 0;
 
-  let paused = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let simActive = null;
-  let epNum = 0;
-  let chatIdx = 0;
+  document.getElementById("chatSnapBtn").addEventListener("click", () => {
+    const [uName, msg, col] = SIM_MSGS[simIdx++ % SIM_MSGS.length];
+    const row = document.createElement("div");
+    row.className = "chat-row";
+    row.innerHTML = `<span class="chat-u"></span><span></span>`;
+    row.querySelector(".chat-u").style.color = col;
+    row.querySelector(".chat-u").textContent = uName;
+    row.querySelector("span:last-child").textContent = msg;
+    chatLayer.appendChild(row);
+    while (chatLayer.children.length > 5) chatLayer.removeChild(chatLayer.firstChild);
 
-  function addSimChat(user, col, text) {
-    const d = document.createElement("div");
-    d.className = "p-msg";
-    d.innerHTML = `<b style="color:${col}"></b><span></span>`;
-    d.querySelector("b").textContent = user;
-    d.querySelector("span").textContent = text;
-    simChat.appendChild(d);
-    while (simChat.children.length > 5) simChat.removeChild(simChat.firstChild);
-  }
-  CHAT_SAMPLE.slice(0, 4).forEach((c) => addSimChat(...c));
+    // 0ms snap-back to clean chat, then resume haunt after silence
+    pulse = 1.0;
+    canvas.classList.add("snap-out");
+    canvas.style.opacity = "0";
+    chatLayer.classList.add("instant");
+    chatLayer.style.opacity = "1";
+    liveDot.classList.remove("haunt");
+    storyToast.classList.remove("show");
+    statusEl.textContent = "Chat active -> snapped to clean chat in 0 ms. Waiting for silence…";
 
-  function currentActObj() {
-    const mins = Number(arcRange.value);
-    const idx = Math.min(4, Math.floor((mins / 120) * 5));
-    return ACTS[idx];
-  }
+    clearTimeout(snapTimer);
+    snapTimer = setTimeout(() => {
+      if (curPreset !== "clean") {
+        applyPreset(curPreset);
+        statusEl.textContent = "Silence detected -> faded horror filter back in.";
+      }
+    }, 2800);
+  });
 
-  function updateArcLabel() {
-    const a = currentActObj();
-    arcMin.textContent = arcRange.value + "m";
-    simActLabel.textContent = a.code;
-    simClock.textContent = a.clock;
-  }
+  document.getElementById("vidFile").addEventListener("change", (ev) => {
+    const file = ev.target.files && ev.target.files[0];
+    if (!file) return;
+    if (activeStream) { activeStream.getTracks().forEach(t => t.stop()); activeStream = null; }
+    if (activeBlobUrl) URL.revokeObjectURL(activeBlobUrl);
+    activeBlobUrl = URL.createObjectURL(file);
+    videoEl.srcObject = null;
+    videoEl.src = activeBlobUrl;
+    videoEl.play().then(() => {
+      sourceMode = "video";
+      document.getElementById("camBtn").setAttribute("aria-pressed", "false");
+      statusEl.textContent = `Running live WebGL2 filters on: ${file.name}`;
+    }).catch(() => {
+      statusEl.textContent = "Could not play selected video in browser.";
+    });
+  });
 
-  function snapChat() {
-    simActive = null;
-    simCanvas.style.opacity = "0";
-    simChat.style.opacity = "1";
-    simStory.classList.remove("show");
-    simDot.classList.remove("haunt");
-    simModeLabel.textContent = "HOLD_CHAT";
-    simRecipe.textContent = "Snapped cleanly to Twitch chat in 0ms · 0% GPU idle.";
-  }
+  const camBtn = document.getElementById("camBtn");
+  camBtn.addEventListener("click", async () => {
+    if (sourceMode === "webcam") {
+      if (activeStream) activeStream.getTracks().forEach(t => t.stop());
+      activeStream = null;
+      sourceMode = "procedural";
+      camBtn.setAttribute("aria-pressed", "false");
+      statusEl.textContent = "Switched back to built-in doorway feed.";
+      return;
+    }
+    try {
+      activeStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+      videoEl.src = "";
+      videoEl.srcObject = activeStream;
+      await videoEl.play();
+      sourceMode = "webcam";
+      camBtn.setAttribute("aria-pressed", "true");
+      statusEl.textContent = "Running live WebGL2 horror filters on your webcam.";
+    } catch {
+      statusEl.textContent = "Webcam unavailable or denied — using built-in doorway feed.";
+    }
+  });
 
-  function triggerEpisode(isBleed) {
-    const a = currentActObj();
-    epNum++;
-    const cA = CLIPS[Math.floor(Math.random() * CLIPS.length)];
-    let cB = CLIPS[Math.floor(Math.random() * CLIPS.length)];
-    if (cB === cA) cB = CLIPS[(CLIPS.indexOf(cA) + 1) % CLIPS.length];
-    const blend = BLENDS[(epNum * 3 + Math.floor(Math.random() * 5)) % BLENDS.length];
-    const rig = RIGS[(epNum * 2 + a.act) % RIGS.length];
-    const lut = LUTS[(epNum + a.act) % LUTS.length];
-    const rateA = (0.72 + Math.random() * 0.36).toFixed(2);
-    const startA = (Math.random() * 2.6).toFixed(1);
-    const sig = Math.random().toString(16).slice(2, 10);
-    const dread = Math.min(0.78, 0.16 + a.act * 0.12).toFixed(2);
+  const pauseBtn = document.getElementById("pauseBtn");
+  pauseBtn.addEventListener("click", () => {
+    paused = !paused;
+    pauseBtn.setAttribute("aria-pressed", String(paused));
+    pauseBtn.textContent = paused ? "Resume" : "Pause";
+  });
 
-    simActive = { blend, lut, startMs: performance.now(), seed: Math.random() * 100, isBleed, dread: Number(dread) };
-    simCanvas.style.opacity = isBleed ? "0.34" : String(Math.min(0.86, 0.56 + a.act * 0.06));
-    simChat.style.opacity = isBleed ? "0.94" : "0.34";
-    simDot.classList.add("haunt");
-    simModeLabel.textContent = isBleed ? "SUBTLE_BLEED" : (a.act >= 5 ? "STORY_CLIMAX" : "MODERATE_HAUNT");
+  applyPreset("film345");
 
-    simSender.textContent = a.sender;
-    simBody.textContent = a.line;
-    if (!isBleed || a.act >= 2) simStory.classList.add("show");
-    else simStory.classList.remove("show");
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (paused || document.hidden || !gl || !prog) return;
+    if (now - lastTick < 40) return; // Locked 24 FPS cinema cap
+    const dt = Math.min(0.08, (now - (lastTick || now)) * 0.001);
+    lastTick = now;
+    elapsed += dt;
+    pulse = Math.max(0.0, pulse - dt * 1.4);
+    subFlash = (curPreset === "subliminal" && Math.floor(elapsed * 24) % 90 < 2) ? 1.0 : Math.max(0.0, subFlash - dt * 6.0);
 
-    const weave = (0.10 + a.act * 0.07).toFixed(2);
-    const vhs = a.act >= 3 ? (0.06 + 0.08 * a.act).toFixed(2) : "0.00";
-    const edit = a.act >= 4 ? " · shutter-drag 12fps + 2-frame flash" : "";
-    simRecipe.textContent =
-      `Ep #${epNum} [${sig}] · ${cA} + ${cB} · blend=${blend} · rig=${rig} · lut=${lut.name} · @${startA}s (${rateA}x) · dread=${dread} · weave=${weave} · vhs=${vhs}${edit}`;
-  }
-
-  const previewImg = new Image();
-  previewImg.src = "preview_blend.png";
-
-  function drawSim(now) {
-    requestAnimationFrame(drawSim);
-    if (paused || !simActive) return;
-    const w = simCanvas.width = simCanvas.clientWidth || 320;
-    const h = simCanvas.height = simCanvas.clientHeight || 520;
-    const t = (now - simActive.startMs) * 0.001;
-    const { hue, sat } = simActive.lut;
-
-    // Moody procedural Ken Burns + LUT-tinted preview of the real Dual-Deck WebGL2 output
-    ctx.fillStyle = "#040508";
-    ctx.fillRect(0, 0, w, h);
-
-    if (previewImg.complete && previewImg.naturalWidth > 0) {
-      const z = 1.04 + 0.05 * Math.sin(t * 0.35 + simActive.seed);
-      const dw = w * z, dh = h * z;
-      const dx = (w - dw) * 0.5 + Math.sin(t * 0.48 + simActive.seed) * 7;
-      const dy = (h - dh) * 0.5 + Math.cos(t * 0.36) * 5;
-      ctx.save();
-      ctx.globalAlpha = 0.88;
-      ctx.drawImage(previewImg, dx, dy, dw, dh);
-      // Secondary shifted double-exposure ghost layer
-      ctx.globalCompositeOperation = "screen";
-      ctx.globalAlpha = 0.22 + 0.14 * simActive.dread;
-      ctx.drawImage(previewImg, dx + Math.sin(t * 0.7) * 14, dy - 6, dw * 1.03, dh * 1.03);
-      ctx.restore();
+    if (sourceMode === "procedural" || videoEl.readyState < 2) {
+      drawProceduralDoorway(elapsed);
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, srcCanvas);
+    } else {
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, videoEl);
     }
 
-    // Cinema LUT atmospheric grade wash
-    ctx.save();
-    ctx.globalCompositeOperation = "color";
-    ctx.fillStyle = `hsla(${hue}, ${sat}%, 38%, 0.42)`;
-    ctx.fillRect(0, 0, w, h);
-    ctx.restore();
-
-    // Soft condensation vignette & subtle scanlines
-    const vig = ctx.createRadialGradient(w * 0.5, h * 0.44, w * 0.15, w * 0.5, h * 0.48, h * 0.65);
-    vig.addColorStop(0, "rgba(0,0,0,0)");
-    vig.addColorStop(1, "rgba(4,5,8,0.68)");
-    ctx.fillStyle = vig;
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = "rgba(0,0,0,0.16)";
-    for (let y = 0; y < h; y += 4) ctx.fillRect(0, y, w, 1);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.useProgram(prog);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.uniform1i(u.uTex, 0);
+    gl.uniform1f(u.uTime, elapsed);
+    gl.uniform1f(u.uGrain, state.grain);
+    gl.uniform1f(u.uVhs, state.vhs);
+    gl.uniform1f(u.uFlicker, state.flicker);
+    gl.uniform1f(u.uRain, state.rain);
+    gl.uniform1f(u.uHalation, state.hal);
+    gl.uniform1f(u.uCrush, state.crush);
+    gl.uniform1f(u.uPulse, pulse);
+    gl.uniform1f(u.uSubFlash, subFlash);
+    gl.uniform1i(u.uLut, state.lut);
+    gl.uniform2f(u.uRes, canvas.width, canvas.height);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
-
-  arcRange.addEventListener("input", updateArcLabel);
-  document.getElementById("btnGenEp").addEventListener("click", () => triggerEpisode(false));
-  document.getElementById("btnBleed").addEventListener("click", () => triggerEpisode(true));
-  document.getElementById("btnSimChat").addEventListener("click", () => {
-    const c = CHAT_SAMPLE[chatIdx++ % CHAT_SAMPLE.length];
-    addSimChat(...c);
-    snapChat();
-  });
-  btnPause.addEventListener("click", () => {
-    paused = !paused;
-    btnPause.textContent = paused ? "Resume Preview" : "Pause Preview";
-  });
-  if (paused) btnPause.textContent = "Resume Preview";
-  updateArcLabel();
-  requestAnimationFrame(drawSim);
+  requestAnimationFrame(frame);
 })();
 </script>
 </body>
