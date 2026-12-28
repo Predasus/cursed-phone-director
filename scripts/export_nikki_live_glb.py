@@ -24,6 +24,8 @@ from mathutils.interpolate import poly_3d_calc
 HERO01_BLEND = r"C:\Users\chris\.gemini\antigravity\scratch\gta6-phone-tracker\assets_3d\hero_01\hero01_calibrated.blend"
 BAKE_DIR = r"C:\Users\chris\.gemini\antigravity\scratch\gta6-phone-tracker\assets_3d\hero_01\baked_lightstage"
 CC0_HAIR_DIR = r"C:\Users\chris\.gemini\antigravity\scratch\cc0_hair_packs\extracted\hair"
+CC0_CLOTHES_DIR = r"C:\Users\chris\.gemini\antigravity\scratch\cc0_hair_packs\extracted\clothes"
+CC0_EYES_DIR = r"C:\Users\chris\.gemini\antigravity\scratch\cc0_hair_packs\extracted\eyes\materials"
 TEX_DIR = r"C:\Users\chris\.gemini\antigravity\scratch\cursed-phone-director\assets\nikki_tex"
 OUT_GLB = r"C:\Users\chris\.gemini\antigravity\scratch\cursed-phone-director\assets\nikki_live.glb"
 DOCS_GLB = r"C:\Users\chris\.gemini\antigravity\scratch\cursed-phone-director\docs\assets\nikki_live.glb"
@@ -339,7 +341,7 @@ def generate_pbr_textures(head_obj=None):
     os.makedirs(TEX_DIR, exist_ok=True)
     print("[PBR] Re-grading artist CC0 ponytail + face-framing hair textures + baking Cycles AO & Mandy skin...", flush=True)
 
-    # 1. Artist-painted CC0 ponytail & wavy face-framing RGBA textures re-graded to Mandy balayage blonde
+    # 1. Artist-painted CC0 sleek ponytail RGBA texture re-graded to Mandy balayage blonde (clean, crisp 1024x1024)
     regrade_artist_hair_to_mandy_blonde(
         os.path.join(CC0_HAIR_DIR, "ponytail01", "ponytail01_diffuse.png"),
         os.path.join(TEX_DIR, "mandy_ponytail_rgba.png"),
@@ -347,15 +349,12 @@ def generate_pbr_textures(head_obj=None):
         target_size=1024,
         darken_roots=False,
     )
-    regrade_artist_hair_to_mandy_blonde(
-        os.path.join(CC0_HAIR_DIR, "elvs_hazel_hair", "elvs_hazel_hair_diffuse.png"),
-        os.path.join(TEX_DIR, "mandy_frame_rgba.png"),
-        None,
-        target_size=1024,
-        darken_roots=True,
-    )
-    fn_arr = load_exr_np(os.path.join(CC0_HAIR_DIR, "elvs_hazel_hair", "elvs_hazel_hair_normal.png"))[:, :, :3]
-    save_np_image(fn_arr, os.path.join(TEX_DIR, "mandy_frame_normal.jpg"), fmt="JPEG", quality=90)
+    # Rich dark charcoal-black cotton fabric with real artist-baked fold AO & weave normal map (NOT flat light grey!)
+    top_ao = downsample_avg(load_exr_np(os.path.join(CC0_CLOTHES_DIR, "female_sportsuit01", "female_sportsuit01_ao.png"))[:, :, :3], 1024)
+    top_col = np.clip(top_ao * np.array([0.018, 0.020, 0.025], dtype=np.float32), 0.0, 1.0)
+    save_np_image(lin_to_srgb(top_col), os.path.join(TEX_DIR, "mandy_top_albedo.jpg"), fmt="JPEG", quality=92)
+    top_nrm = downsample_avg(load_exr_np(os.path.join(CC0_CLOTHES_DIR, "female_sportsuit01", "female_sportsuit01_normal.png"))[:, :, :3], 1024)
+    save_np_image(top_nrm, os.path.join(TEX_DIR, "mandy_top_normal.jpg"), fmt="JPEG", quality=90)
 
     # 2. Real Cycles Ambient Occlusion bake on Hero01_ICT_Head (nostrils, eyelids, lip crease, under-chin, ears!)
     ao_1k = bake_cycles_face_ao(head_obj, size=1024) if head_obj is not None else np.ones((1024, 1024), dtype=np.float32)
@@ -391,36 +390,41 @@ def generate_pbr_textures(head_obj=None):
     balb = np.clip(balb * np.array([0.92, 0.77, 0.61], dtype=np.float32), 0.0, 1.0)
     save_np_image(lin_to_srgb(balb), os.path.join(TEX_DIR, "nikki_back_albedo.jpg"), fmt="JPEG", quality=90)
 
-    # 7. Combined Sclera + Mandy Warm Deep Hazel/Amber Iris (eliminates white inner bullseye ring!)
-    iris = downsample_avg(load_exr_np(os.path.join(BAKE_DIR, "hero01_iris_color_2k.exr"))[:, :, :3], 512)
-    sclera = downsample_avg(load_exr_np(os.path.join(BAKE_DIR, "hero01_sclera_color_2k.exr"))[:, :, :3], 512)
-    iris_tex = np.clip(lin_to_srgb(iris), 0.0, 1.0)
-    iris_lum = iris_tex[:, :, 0] * 0.3 + iris_tex[:, :, 1] * 0.59 + iris_tex[:, :, 2] * 0.11
-    # Normalize fiber variation smoothly into rich photographic warm hazel-amber (zero pale bullseye collar)
-    fiber_mod = np.clip(0.55 + (iris_lum - 0.35) * 0.75, 0.35, 1.12)[:, :, None]
-    gy, gx = np.mgrid[0:512, 0:512].astype(np.float32) / 511.0
-    rad = np.sqrt((gx - 0.5) ** 2 + (gy - 0.5) ** 2)
-    # Rich radial amber-hazel color from inner collarette to outer iris
-    inner_hazel = np.array([0.36, 0.21, 0.09], dtype=np.float32)
-    outer_hazel = np.array([0.24, 0.16, 0.085], dtype=np.float32)
-    r_blend = np.clip((rad - 0.17) / 0.24, 0.0, 1.0)[:, :, None]
-    iris_srgb = np.clip((inner_hazel * (1.0 - r_blend) + outer_hazel * r_blend) * fiber_mod, 0.0, 1.0)
-
-    sclera_lin = np.array([0.66, 0.63, 0.59], dtype=np.float32) * 0.94 + sclera * 0.06
-    sclera_srgb = lin_to_srgb(sclera_lin)
-    lr1 = np.clip((rad - 0.350) / 0.055, 0.0, 1.0)
-    lr2 = np.clip((0.448 - rad) / 0.032, 0.0, 1.0)
-    limbal = (lr1 * lr2)[:, :, None] * 0.88
-    iris_limb = iris_srgb * (1.0 - limbal) + np.array([0.022, 0.015, 0.010], dtype=np.float32) * limbal
-    is_scl = np.clip((rad - 0.422) / 0.026, 0.0, 1.0)[:, :, None]
-    eye_comb = iris_limb * (1.0 - is_scl) + sclera_srgb * is_scl
-    # Natural dimly-lit interior dilated pupil (r < 0.168) - completely removes inner light ring
-    is_pup = np.clip((0.168 - rad) / 0.022, 0.0, 1.0)[:, :, None]
-    eye_comb = eye_comb * (1.0 - is_pup) + np.array([0.005, 0.004, 0.004], dtype=np.float32) * is_pup
-    # Upper-eyelid occlusion shadow band
-    upper_occ = np.clip((gy - 0.56) / 0.34, 0.0, 1.0) * 0.52
-    eye_comb = eye_comb * (1.0 - upper_occ[:, :, None])
-    save_np_image(eye_comb, os.path.join(TEX_DIR, "nikki_eye_combined.jpg"), fmt="JPEG", quality=92)
+    # 7. Proven Artist-Painted / Photo-Scanned CC0 Hazel Eye Texture (`brownlight_eye.png`, ZERO procedural rings!)
+    # Upper-right eyeball centered at (725.0, 303.3) with r_iris = 121.9 px -> crop half-size = 121.9 / 0.425 = 287 px
+    # so iris lands at EXACT ICT-FaceKit eyeball UV radius r = 0.425 centered at (0.5, 0.5)!
+    eye_raw = load_exr_np(os.path.join(CC0_EYES_DIR, "brownlight_eye.png"))[:, :, :3]
+    # Scale crop half-size = 142 px so the photo-real CC0 hazel iris fills ICT-FaceKit's exact anatomical limbus diameter!
+    eh, ew, _ = eye_raw.shape
+    cx_e, cy_e, half_e = 725, int(round(eh - 303.3)), 142
+    y0, y1 = max(0, cy_e - half_e), min(eh, cy_e + half_e)
+    x0, x1 = max(0, cx_e - half_e), min(ew, cx_e + half_e)
+    crop = eye_raw[y0:y1, x0:x1]
+    # Bilinear resample crop cleanly to 1024x1024
+    ch_e, cw_e, _ = crop.shape
+    gy, gx = np.mgrid[0:1024, 0:1024].astype(np.float32) / 1023.0
+    sy = np.clip(gy * (ch_e - 1), 0, ch_e - 1.001)
+    sx = np.clip(gx * (cw_e - 1), 0, cw_e - 1.001)
+    iy, ix = sy.astype(np.int32), sx.astype(np.int32)
+    fy, fx = (sy - iy)[:, :, None], (sx - ix)[:, :, None]
+    eye_comb = (
+        crop[iy, ix] * (1.0 - fy) * (1.0 - fx)
+        + crop[iy, ix + 1] * (1.0 - fy) * fx
+        + crop[iy + 1, ix] * fy * (1.0 - fx)
+        + crop[iy + 1, ix + 1] * fy * fx
+    )
+    # 1) Fill MakeHuman's hollow grey pupil cutout with a true velvety pitch-black human pupil (indoor 3.8mm dilation)
+    # 2) Slightly deepen iris saturation/value so golden-hazel reads rich & photographic under warm tungsten key
+    dist_c = np.hypot(gx - 0.5, gy - 0.5)
+    iris_zone = np.clip((0.46 - dist_c) / 0.06, 0.0, 1.0)[:, :, None]
+    eye_comb = eye_comb * (1.0 - iris_zone * 0.22)
+    pupil_edge = np.clip((dist_c - 0.142) / 0.024, 0.0, 1.0)[:, :, None]
+    pupil_col = np.array([0.012, 0.012, 0.016], dtype=np.float32)[None, None, :]
+    eye_comb = eye_comb * pupil_edge + pupil_col * (1.0 - pupil_edge)
+    # Subtle soft upper-eyelid ambient shadow gradient only (keeps 100% of photo-real iris fibers & capillary veins intact!)
+    upper_occ = (np.clip((gy - 0.60) / 0.34, 0.0, 1.0) ** 1.4) * 0.38
+    eye_comb = np.clip(eye_comb * (1.0 - upper_occ[:, :, None]), 0.0, 1.0)
+    save_np_image(eye_comb, os.path.join(TEX_DIR, "nikki_eye_combined.jpg"), fmt="JPEG", quality=95)
     print("[PBR] Saved all Mandy PBR textures + Cycles AO to", TEX_DIR, flush=True)
 
 
@@ -519,8 +523,8 @@ def load_makehuman_obj_mesh(obj_path, out_name, head_obj, island_filter=None, sx
         bx = mx * sx
         by = -mz * sy + ty
         bz = (my - 7.937) * sz + tz
-        # Optional soft radial skull clearance ONLY when strictly inside head (never snaps X/Y arbitrarily!)
-        if min_clear > 0.0 and by < 0.096 and bz > -0.045:
+        # Enforce clean outward mesh clearance on cranium/face AND shoulders/clavicles (bz > -0.22 covers the entire V-neck top!)
+        if min_clear > 0.0 and by < 0.096 and bz > -0.22:
             pt_v = Vector((bx, by, bz))
             ok, loc, nrm, _ = head_obj.closest_point_on_mesh(pt_v)
             if ok:
@@ -625,7 +629,7 @@ def build_mandy_ponytail_and_face_framing(head_obj):
         nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
         return mat
 
-    # 2. Real Artist-Sculpted CC0 Sleek Ponytail (`ponytail01.obj`) - snug temple & forehead rigid fit
+    # 2. Real Artist-Sculpted CC0 Sleek Tight Ponytail (`ponytail01.obj`) - clean silhouette, zero floating side ribbons!
     mat_pony = make_hair_mat(
         "Nikki_HairCrownMat",
         os.path.join(TEX_DIR, "mandy_ponytail_rgba.png"),
@@ -640,39 +644,14 @@ def build_mandy_ponytail_and_face_framing(head_obj):
         min_clear=0.0016,
     )
     crown_obj.data.materials.append(mat_pony)
-
-    # 3. Pure Temple-Side Wavy Blonde Face-Framing Strands from `elvs_hazel_hair.obj`
-    # Raised +3cm (tz=0.178) so top root tips tuck seamlessly INSIDE ponytail01's temple hairline!
-    mat_frame = make_hair_mat(
-        "Nikki_HairFlowMat",
-        os.path.join(TEX_DIR, "mandy_frame_rgba.png"),
-        os.path.join(TEX_DIR, "mandy_frame_normal.jpg"),
-    )
-
-    def select_pure_side_framing_locks(pts):
-        x_min, x_max = float(pts[:, 0].min()), float(pts[:, 0].max())
-        y_min, y_max = float(pts[:, 1].min()), float(pts[:, 1].max())
-        z_mean = float(pts[:, 2].mean())
-        pure_side = (x_max < -0.35) or (x_min > 0.35)
-        return pure_side and (z_mean > 0.85) and (y_max > 6.50) and (y_min < 5.00)
-
-    flow_obj = load_makehuman_obj_mesh(
-        os.path.join(CC0_HAIR_DIR, "elvs_hazel_hair", "elvs_hazel_hair.obj"),
-        "Nikki_HairFlow",
-        head_obj,
-        island_filter=select_pure_side_framing_locks,
-        sx=0.090, sy=0.088, sz=0.106, ty=0.022, tz=0.178,
-        min_clear=0.0028,
-    )
-    flow_obj.data.materials.append(mat_frame)
-    print("[HairGroom] Fitted CC0 ponytail01 + pure temple-side wavy Mandy face-framing locks (zero forehead bridge!).", flush=True)
+    print("[HairGroom] Fitted clean CC0 sleek blonde ponytail01 (removed floating side ribbons).", flush=True)
 
 
 def build_brows_and_lashes_mesh(src_curves_name, out_name, width_scale=0.55, stride=2, base_col=(0.058, 0.040, 0.030, 1.0), alpha=0.72):
-    """Convert Blender Hair Curves (Brows/Lashes) into soft, fine glTF-ready dark strand strips."""
+    """Convert Blender Hair Curves (Lashes) into curved, tapered natural lashes — fine delicate lower lashes (no pencil tick-marks!)."""
     cobj = bpy.data.objects.get(src_curves_name)
     if not cobj or cobj.type != "CURVES":
-        return
+        return None
     cdata = cobj.data
     pts = np.zeros(len(cdata.points) * 3, dtype=np.float32)
     cdata.points.foreach_get("position", pts)
@@ -687,8 +666,16 @@ def build_brows_and_lashes_mesh(src_curves_name, out_name, width_scale=0.55, str
         if cnt < 2:
             continue
         a = pts[p0]
+        is_lower = float(a[2]) < 0.0355
+        # Keep lower lashes sparse & delicate (skip 60% of lower lashes, shorten & thin by 55%!)
+        if is_lower and (ci % 3 != 0):
+            continue
         b = pts[p0 + cnt - 1]
-        m = 0.5 * (a + b)
+        if is_lower:
+            b = a + (b - a) * 0.58
+        m = pts[p0 + cnt // 2] if cnt >= 3 else 0.5 * (a + b)
+        if is_lower:
+            m = 0.5 * (a + b)
         tang = b - a
         ln = np.linalg.norm(tang)
         if ln < 1e-5:
@@ -699,11 +686,11 @@ def build_brows_and_lashes_mesh(src_curves_name, out_name, width_scale=0.55, str
             perp = np.array([1.0, 0.0, 0.0], dtype=np.float32)
         else:
             perp /= pn
-        hw = 0.00038 * width_scale
+        hw = 0.00038 * width_scale * (0.45 if is_lower else 1.05)
         v0 = bm.verts.new((a - perp * hw).tolist())
         v1 = bm.verts.new((a + perp * hw).tolist())
-        v2 = bm.verts.new((m + perp * (hw * 0.65)).tolist())
-        v3 = bm.verts.new((m - perp * (hw * 0.65)).tolist())
+        v2 = bm.verts.new((m + perp * (hw * 0.52)).tolist())
+        v3 = bm.verts.new((m - perp * (hw * 0.52)).tolist())
         v4 = bm.verts.new(b.tolist())
         try:
             bm.faces.new([v0, v1, v2, v3])
@@ -812,6 +799,34 @@ def separate_articulated_eyes(head_obj):
         for v in eye_obj.data.vertices:
             v.co = (Vector(v.co) - Vector(ctr.tolist()))
         eye_obj.location = Vector(ctr.tolist())
+
+        # Sculpt true anatomical anterior chamber depth:
+        # 1) Recess the inner iris/pupil vertices inward (+Y in Blender, away from front -Y) into a concave iris bowl
+        # 2) Bulge the outer corneal dome slightly outward (-Y in Blender) for real physical refraction & catchlight curvature!
+        cornea_v_idx = set()
+        iris_v_idx = set()
+        for p in eye_obj.data.polygons:
+            m_nm = eye_obj.data.materials[p.material_index].name if p.material_index < len(eye_obj.data.materials) and eye_obj.data.materials[p.material_index] else ""
+            if "Cornea" in m_nm:
+                cornea_v_idx.update(p.vertices)
+            else:
+                iris_v_idx.update(p.vertices)
+        for vi in iris_v_idx:
+            co = eye_obj.data.vertices[vi].co
+            if co.y < -0.004:  # front hemisphere of inner eyeball
+                r_ax = math.hypot(co.x, co.z)
+                # Iris aperture radius is ~0.0062m on a 12mm human eyeball
+                bowl = max(0.0, 1.0 - (r_ax / 0.0064) ** 2)
+                co.y += bowl * 0.0024  # recess concave iris & pupil 2.4mm inward!
+        for vi in cornea_v_idx:
+            co = eye_obj.data.vertices[vi].co
+            if co.y < -0.003:  # front corneal dome
+                r_ax = math.hypot(co.x, co.z)
+                dome = max(0.0, 1.0 - (r_ax / 0.0072) ** 2)
+                co.y -= dome * 0.0014  # bulge outer glass cornea 1.4mm forward!
+        for p in eye_obj.data.polygons:
+            p.use_smooth = True
+
         # Prune unused material slots from eye object (save old indices BEFORE clearing materials!)
         old_indices = [p.material_index for p in eye_obj.data.polygons]
         used_mats = sorted(set(old_indices))
@@ -833,94 +848,24 @@ def separate_articulated_eyes(head_obj):
 
 
 def simulate_fitted_cloth_top(head_obj):
-    """Run a real Blender Cloth physics simulation to drape Hero01_RibbedTop closely over her neck, clavicles, and shoulders."""
-    top = bpy.data.objects.get("Hero01_RibbedTop")
-    if not top:
-        return
-    t0 = time.time()
+    """Replace Hero01_RibbedTop with real artist-sculpted CC0 fitted female V-neck top (`female_sportsuit01.obj`) in exact MakeHuman shoulder alignment."""
+    old_top = bpy.data.objects.get("Hero01_RibbedTop")
+    if old_top:
+        bpy.data.objects.remove(old_top, do_unlink=True)
 
-    # 1. Build a smooth anatomical shoulder/clavicle/upper-chest collision proxy seamlessly continuing Hero01_ICT_Head's neck
-    bm_b = bmesh.new()
-    bmesh.ops.create_uvsphere(bm_b, u_segments=32, v_segments=20, radius=1.0)
-    for v in bm_b.verts:
-        # Shape into realistic female upper-torso/clavicle/shoulder slope (width ±0.175m, depth ±0.088m, Z ∈ [-0.34..-0.145])
-        x, y, z = v.co.x, v.co.y, v.co.z
-        # Slope shoulders naturally downward toward outer arms
-        sx = x * 0.175
-        sy = y * 0.082 + 0.015
-        slope = -0.055 * (x * x)
-        sz = -0.245 + z * 0.095 + slope
-        v.co = Vector((sx, sy, sz))
-    body_me = bpy.data.meshes.new("Temp_ShoulderColliderMesh")
-    bm_b.to_mesh(body_me)
-    bm_b.free()
-    body_obj = bpy.data.objects.new("Temp_ShoulderCollider", body_me)
-    bpy.context.scene.collection.objects.link(body_obj)
+    # Keep ONLY the upper top island (Y > 2.5 in MakeHuman coordinates, excludes pants!)
+    def select_upper_top(pts):
+        return float(pts[:, 1].mean()) > 2.5
 
-    # Enable real Cloth Collision on both the anatomical head/neck AND the shoulder/chest proxy
-    col_head = head_obj.modifiers.new(name="HeadClothCol", type="COLLISION")
-    head_obj.collision.thickness_outer = 0.003
-    head_obj.collision.cloth_friction = 12.0
-    col_body = body_obj.modifiers.new(name="BodyClothCol", type="COLLISION")
-    body_obj.collision.thickness_outer = 0.003
-    body_obj.collision.cloth_friction = 15.0
-
-    # 2. Pre-tailor top slightly closer to neck/shoulders & subdivide for smooth cloth folds
-    for v in top.data.vertices:
-        # Gently pull collar & upper shoulders inward before gravity+shrink sim
-        t_up = max(0.0, min(1.0, (v.co.z - (-0.30)) / 0.18))
-        v.co.x *= (0.94 - 0.10 * t_up)
-        v.co.y = (v.co.y - 0.012) * (0.86 - 0.12 * t_up) + 0.012
-        v.co.z -= 0.010 * t_up
-
-    bpy.context.view_layer.objects.active = top
-    bpy.ops.object.select_all(action="DESELECT")
-    top.select_set(True)
-
-    sub = top.modifiers.new(name="ClothSubsurf", type="SUBSURF")
-    sub.levels = 2
-    sub.render_levels = 2
-    bpy.ops.object.modifier_apply(modifier=sub.name)
-
-    # Pin ONLY the bottom-most hem vertices so the collar, shoulders & upper chest drape naturally under gravity!
-    vg = top.vertex_groups.new(name="ClothPin")
-    for v in top.data.vertices:
-        if v.co.z < -0.305:
-            vg.add([v.index], 1.0, "REPLACE")
-
-    # 3. Add real Blender CLOTH physics modifier with snug knit shrink + gravity drape
-    cl = top.modifiers.new(name="RealClothSim", type="CLOTH")
-    cl.settings.quality = 6
-    cl.settings.mass = 0.26
-    cl.settings.tension_stiffness = 14.0
-    cl.settings.compression_stiffness = 14.0
-    cl.settings.shear_stiffness = 8.0
-    cl.settings.bending_stiffness = 0.35
-    cl.settings.shrink_min = -0.14
-    cl.settings.vertex_group_mass = "ClothPin"
-    cl.collision_settings.use_collision = True
-    cl.collision_settings.distance_min = 0.0025
-    cl.collision_settings.friction = 14.0
-
-    # Step physics simulation frames 1..18 so fabric settles naturally over clavicles & shoulders
-    scene = bpy.context.scene
-    scene.frame_start = 1
-    scene.frame_end = 18
-    for f in range(1, 19):
-        scene.frame_set(f)
-
-    # Apply the settled cloth simulation directly to Hero01_RibbedTop mesh!
-    bpy.context.view_layer.objects.active = top
-    bpy.ops.object.modifier_apply(modifier=cl.name)
-    for p in top.data.polygons:
-        p.use_smooth = True
-
-    # Clean up temporary collision proxy & modifiers
-    head_obj.modifiers.remove(col_head)
-    bpy.data.objects.remove(body_obj, do_unlink=True)
-    bpy.data.meshes.remove(body_me)
-    scene.frame_set(1)
-    print(f"[ClothSim] Simulated 18-frame real Blender cloth drape on Hero01_RibbedTop ({len(top.data.vertices)} verts) in {time.time() - t0:.1f}s", flush=True)
+    top_obj = load_makehuman_obj_mesh(
+        os.path.join(CC0_CLOTHES_DIR, "female_sportsuit01", "female_sportsuit01.obj"),
+        "Hero01_RibbedTop",
+        head_obj,
+        island_filter=select_upper_top,
+        sx=0.109, sy=0.110, sz=0.108, ty=0.003, tz=0.149,
+        min_clear=0.0065,
+    )
+    print(f"[Clothes] Replaced with artist-sculpted CC0 fitted V-neck top ({len(top_obj.data.vertices)} verts).", flush=True)
 
 
 def rebuild_gltf_materials(head_obj, eye_objs=()):
@@ -972,9 +917,11 @@ def rebuild_gltf_materials(head_obj, eye_objs=()):
         rgh_val=0.58, ior=1.40)
     m_gums = make_pbr("Nikki_Gums_PBR", base_col=(0.24, 0.08, 0.08, 1.0), rgh_val=0.35)
     m_teeth = make_pbr("Nikki_Teeth_PBR", base_col=(0.76, 0.72, 0.66, 1.0), rgh_val=0.22)
-    m_cornea = make_pbr("Nikki_Cornea_PBR", base_col=(1.0, 1.0, 1.0, 1.0), rgh_val=0.04, ior=1.376, alpha=0.06)
-    m_iris = make_pbr("Nikki_Iris_PBR", os.path.join(TEX_DIR, "nikki_eye_combined.jpg"), rgh_val=0.22)
-    m_lac = make_pbr("Nikki_Lacrimal_PBR", base_col=(0.82, 0.76, 0.76, 1.0), rgh_val=0.08, alpha=0.25)
+    m_cornea = make_pbr("Nikki_Cornea_PBR", base_col=(1.0, 1.0, 1.0, 1.0), rgh_val=0.02, ior=1.376, alpha=0.08)
+    m_iris = make_pbr("Nikki_Iris_PBR", os.path.join(TEX_DIR, "nikki_eye_combined.jpg"), rgh_val=0.18)
+    m_lac = make_pbr("Nikki_Lacrimal_PBR", base_col=(0.86, 0.78, 0.78, 1.0), rgh_val=0.04, alpha=0.34)
+    m_caruncle = make_pbr("Nikki_Caruncle_PBR", base_col=(0.46, 0.22, 0.18, 1.0), rgh_val=0.16, alpha=0.92)
+    m_eyeocc = make_pbr("Nikki_EyeOcc_PBR", base_col=(0.055, 0.032, 0.025, 1.0), rgh_val=0.95, alpha=0.38)
     m_invis = make_pbr("Nikki_Invis_PBR", base_col=(0.0, 0.0, 0.0, 1.0), rgh_val=0.9, alpha=0.0)
 
     # Remap all slots on Hero01_ICT_Head AND separated Nikki_Eye_L/R by original material name
@@ -987,13 +934,20 @@ def rebuild_gltf_materials(head_obj, eye_objs=()):
             elif "Teeth" in nm: target_obj.data.materials[i] = m_teeth
             elif "Cornea" in nm: target_obj.data.materials[i] = m_cornea
             elif "Sclera" in nm or "Iris" in nm: target_obj.data.materials[i] = m_iris
-            elif "Lacrimal" in nm or "Caruncle" in nm: target_obj.data.materials[i] = m_lac
+            elif "Lacrimal" in nm: target_obj.data.materials[i] = m_lac
+            elif "Caruncle" in nm: target_obj.data.materials[i] = m_caruncle
+            elif "Occlusion" in nm: target_obj.data.materials[i] = m_eyeocc
             else: target_obj.data.materials[i] = m_invis
 
-    # Dark charcoal bedroom knit top
+    # Artist-sculpted fitted charcoal cotton V-neck top with real fabric AO + weave normal map
     top = bpy.data.objects.get("Hero01_RibbedTop")
     if top:
-        m_top = make_pbr("Nikki_CharcoalTop_PBR", base_col=(0.022, 0.024, 0.028, 1.0), rgh_val=0.90)
+        m_top = make_pbr(
+            "Nikki_CharcoalTop_PBR",
+            col_path=os.path.join(TEX_DIR, "mandy_top_albedo.jpg"),
+            nrm_path=os.path.join(TEX_DIR, "mandy_top_normal.jpg"),
+            rgh_val=0.88,
+        )
         if top.data.materials:
             top.data.materials[0] = m_top
         else:

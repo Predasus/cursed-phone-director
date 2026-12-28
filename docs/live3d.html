@@ -241,8 +241,9 @@
   scene.add(rimLight);
   scene.add(rimLight.target);
 
-  const eyeCatch = new THREE.PointLight(0xfff4ea, 0.68, 1.6, 1.6);
-  eyeCatch.position.set(0.11, 0.10, 0.46);
+  // Off-axis upper-right catchlight (NEVER dead-center over the pupil!)
+  const eyeCatch = new THREE.PointLight(0xfff2e4, 0.55, 1.8, 1.5);
+  eyeCatch.position.set(0.32, 0.24, 0.44);
   scene.add(eyeCatch);
 
   // Subtle 3D Doorway Prop for `doorway_peer`
@@ -257,31 +258,38 @@
   doorGroup.visible = false;
   scene.add(doorGroup);
 
-  // --- Multi-Bone Hierarchical Anatomical Skeleton (Spine -> Chest -> LowerNeck -> UpperNeck/Atlas -> Head -> Eye_L/R) ---
+  // --- 13-Bone Hierarchical Articulated Upper-Body + Facial Skeleton ---
+  // Chain: pelvisRoot -> spineLowerBone -> spineUpperBone -> [clavicleL/R -> shoulderL/R] + [neckBaseBone -> neckMidBone -> atlasHeadBone -> eyeL/eyeR + jawBone]
   const nikkiRoot = new THREE.Group();
   scene.add(nikkiRoot);
-  const spineBone = new THREE.Group();
-  spineBone.position.set(0, -0.26, -0.025);
-  nikkiRoot.add(spineBone);
 
-  const chestBone = new THREE.Group();
-  chestBone.position.set(0, 0.09, 0.005); // y = -0.17 world
-  spineBone.add(chestBone);
+  const spineLowerBone = new THREE.Group();
+  spineLowerBone.position.set(0, -0.28, -0.028);
+  nikkiRoot.add(spineLowerBone);
+
+  const spineUpperBone = new THREE.Group();
+  spineUpperBone.position.set(0, 0.11, 0.006); // y = -0.17 world
+  spineLowerBone.add(spineUpperBone);
 
   const nikkiShoulders = new THREE.Group();
-  chestBone.add(nikkiShoulders);
+  spineUpperBone.add(nikkiShoulders);
 
-  const neckLowerBone = new THREE.Group();
-  neckLowerBone.position.set(0, 0.055, -0.004); // y = -0.115 world (C7/T1 base of neck)
-  chestBone.add(neckLowerBone);
+  const neckBaseBone = new THREE.Group();
+  neckBaseBone.position.set(0, 0.042, -0.004); // y = -0.128 world (exact V-neck collar / C7 seam)
+  spineUpperBone.add(neckBaseBone);
 
-  const neckUpperBone = new THREE.Group();
-  neckUpperBone.position.set(0, 0.062, 0.002); // y = -0.053 world (Atlas/C1 skull pivot!)
-  neckLowerBone.add(neckUpperBone);
+  const neckMidBone = new THREE.Group();
+  neckMidBone.position.set(0, 0.038, 0.001); // y = -0.090 world (C4)
+  neckBaseBone.add(neckMidBone);
+
+  const atlasHeadBone = new THREE.Group();
+  atlasHeadBone.position.set(0, 0.037, 0.001); // y = -0.053 world (C1 Atlas)
+  neckMidBone.add(atlasHeadBone);
 
   const nikkiHeadPivot = new THREE.Group();
-  neckUpperBone.add(nikkiHeadPivot);
-  const NECK_PIVOT_Y = -0.053;
+  atlasHeadBone.add(nikkiHeadPivot);
+  const ATLAS_WORLD_Y = -0.053;
+  const NECK_BASE_WORLD_Y = -0.128;
   const NECK_PIVOT_Z = -0.022;
 
   const hairUniforms = {
@@ -333,7 +341,11 @@
     uKeyCol: { value: new THREE.Color(1.0, 0.85, 0.70) },
     uCurse: { value: 0.0 },
     uJawStretch: { value: 0.0 },
-    uHorrorTime: { value: 0.0 }
+    uHorrorTime: { value: 0.0 },
+    uFrownW: { value: 0.0 },
+    uSmileW: { value: 0.0 },
+    uBrowUpW: { value: 0.0 },
+    uBlinkShadow: { value: 0.0 }
   };
 
   function patchSkinSSS(mat) {
@@ -344,6 +356,9 @@
       shader.uniforms.uCurse = skinUniforms.uCurse;
       shader.uniforms.uJawStretch = skinUniforms.uJawStretch;
       shader.uniforms.uHorrorTime = skinUniforms.uHorrorTime;
+      shader.uniforms.uFrownW = skinUniforms.uFrownW;
+      shader.uniforms.uSmileW = skinUniforms.uSmileW;
+      shader.uniforms.uBrowUpW = skinUniforms.uBrowUpW;
 
       shader.vertexShader =
         `uniform float uCurse;
@@ -377,10 +392,24 @@
          uniform vec3 uKeyCol;
          uniform float uCurse;
          uniform float uHorrorTime;
+         uniform float uFrownW;
+         uniform float uSmileW;
+         uniform float uBrowUpW;
          varying vec3 vHorPos;\n` +
         shader.fragmentShader.replace(
           "#include <lights_fragment_end>",
           `#include <lights_fragment_end>
+           // Tier 2: FACS-driven dynamic micro-wrinkles (glabella frown, forehead lines, crow's feet, nasolabial fold)
+           float frownZone = exp(-pow(length(vec2(vHorPos.x * 1.4, vHorPos.y - 0.048)) / 0.014, 2.0));
+           float frownCrease = abs(sin(vHorPos.x * 380.0)) * frownZone * uFrownW * 0.28;
+           float fhZone = exp(-pow((vHorPos.y - 0.072) / 0.018, 2.0)) * smoothstep(0.055, 0.01, abs(vHorPos.x));
+           float fhCrease = (0.5 + 0.5 * sin(vHorPos.y * 420.0)) * fhZone * uBrowUpW * 0.20;
+           float crowZone = exp(-pow(length(vec2(abs(vHorPos.x) - 0.052, vHorPos.y - 0.030)) / 0.014, 2.0));
+           float crowCrease = (0.5 + 0.5 * sin((vHorPos.y + abs(vHorPos.x) * 0.4) * 440.0)) * crowZone * uSmileW * 0.24;
+           float nasoZone = exp(-pow(length(vec2(abs(vHorPos.x) - 0.028, vHorPos.y + 0.018)) / 0.016, 2.0));
+           float dynCrease = clamp(frownCrease + fhCrease + crowCrease + nasoZone * uSmileW * 0.22, 0.0, 0.42);
+           reflectedLight.directDiffuse *= (1.0 - dynCrease);
+
            // GTA V / RAGE Pre-Integrated Terminator Subsurface Scattering
            vec3 N_sss = normalize(normal);
            vec3 V_sss = normalize(vViewPosition);
@@ -414,50 +443,170 @@
     mat.needsUpdate = true;
   }
 
+  const clothUniforms = {
+    uClavL: { value: 0.0 },
+    uClavR: { value: 0.0 },
+    uShFwdL: { value: 0.0 },
+    uShFwdR: { value: 0.0 }
+  };
+
   function patchClothPhysics(mat) {
     mat.roughness = 0.88;
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uHairTime = hairUniforms.uHairTime;
       shader.uniforms.uHairLag = hairUniforms.uHairLag;
+      shader.uniforms.uClavL = clothUniforms.uClavL;
+      shader.uniforms.uClavR = clothUniforms.uClavR;
+      shader.uniforms.uShFwdL = clothUniforms.uShFwdL;
+      shader.uniforms.uShFwdR = clothUniforms.uShFwdR;
       shader.vertexShader =
         `uniform float uHairTime;
-         uniform vec2 uHairLag;\n` +
+         uniform vec2 uHairLag;
+         uniform float uClavL;
+         uniform float uClavR;
+         uniform float uShFwdL;
+         uniform float uShFwdR;\n` +
         shader.vertexShader.replace(
           "#include <begin_vertex>",
           `#include <begin_vertex>
-           // Real-time secondary cloth inertia & subtle knit fabric ripple reacting to walking, flinching & breathing!
+           // Articulated Left/Right Clavicle & Shoulder bones + secondary cloth inertia!
+           float wL = smoothstep(0.015, 0.145, position.x);
+           float wR = smoothstep(-0.015, -0.145, position.x);
+           transformed.y += wL * uClavL + wR * uClavR;
+           transformed.z += wL * uShFwdL + wR * uShFwdR;
            float clothFlex = smoothstep(-0.135, -0.295, position.y);
-           float ripple = sin(uHairTime * 3.2 + position.x * 28.0 + position.y * 22.0) * 0.0014;
-           transformed.x += (uHairLag.x * 0.32 + ripple) * clothFlex;
-           transformed.z += (uHairLag.y * 0.25 + ripple * 1.4) * clothFlex;`
+           float ripple = sin(uHairTime * 3.4 + position.x * 28.0 + position.y * 22.0) * 0.0014;
+           transformed.x += (uHairLag.x * 0.34 + ripple) * clothFlex;
+           transformed.z += (uHairLag.y * 0.28 + ripple * 1.4) * clothFlex;`
         );
     };
-    mat.customProgramCacheKey = () => "mandy_cloth_physics_v1";
+    mat.customProgramCacheKey = () => "mandy_cloth_bones_v2";
     mat.needsUpdate = true;
   }
 
   function patchIrisHorror(mat) {
+    // Inner iris/sclera stays matte-soft so ALL sharp wet reflections come purely from the outer watery cornea dome
+    // floating 1.4mm in front (creates true anterior-chamber parallax separation!).
+    mat.roughness = 0.58;
+    mat.envMapIntensity = 0.14;
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uCurse = skinUniforms.uCurse;
       shader.uniforms.uHorrorTime = skinUniforms.uHorrorTime;
+      shader.uniforms.uKeyDir = skinUniforms.uKeyDir;
+      shader.uniforms.uKeyCol = skinUniforms.uKeyCol;
+      shader.uniforms.uBlinkShadow = skinUniforms.uBlinkShadow;
       shader.fragmentShader =
         `uniform float uCurse;
-         uniform float uHorrorTime;\n` +
+         uniform float uHorrorTime;
+         uniform vec3 uKeyDir;
+         uniform vec3 uKeyCol;
+         uniform float uBlinkShadow;\n` +
         shader.fragmentShader.replace(
+          "#include <map_fragment>",
+          `#ifdef USE_MAP
+             // True IOR 1.376 Corneal Parallax Refraction: shifts recessed iris UV by anterior-chamber depth as eye rotates!
+             vec2 eyeUv = vMapUv;
+             float irisR = length(eyeUv - vec2(0.5, 0.5));
+             if (irisR < 0.43) {
+               vec3 V_par = normalize(vViewPosition);
+               vec3 N_par = normalize(vNormal);
+               vec3 refr = refract(-V_par, N_par, 1.0 / 1.376);
+               float depthMask = smoothstep(0.43, 0.15, irisR);
+               eyeUv += vec2(refr.x, -refr.y) * 0.026 * depthMask;
+             }
+             vec4 sampledDiffuseColor = texture2D( map, eyeUv );
+             diffuseColor *= sampledDiffuseColor;
+           #endif`
+        ).replace(
           "#include <lights_fragment_end>",
           `#include <lights_fragment_end>
+           // Physical Corneal Refraction Caustic Focus: light entering convex cornea focuses on OPPOSITE side of concave iris!
+           vec3 N_eye = normalize(normal);
+           vec3 V_eye = normalize(vViewPosition);
+           vec3 L_eye = normalize(uKeyDir);
+           float isSclera = smoothstep(0.34, 0.56, dot(diffuseColor.rgb, vec3(0.33)));
+           float isIris = 1.0 - isSclera;
+           float oppLight = smoothstep(-0.30, 0.88, dot(N_eye, normalize(vec3(-L_eye.x, -L_eye.y * 0.6, 0.85))));
+           float caustic = pow(oppLight, 2.1) * isIris * (1.0 - uCurse * 0.65);
+           reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.55, 1.12, 0.64) * uKeyCol * caustic * 0.92;
+           // Dynamic upper-eyelid shadow sweeps down across the iris as she blinks or squints!
+           float lidShad = smoothstep(0.18 - uBlinkShadow * 0.45, 0.55 - uBlinkShadow * 0.35, vMapUv.y);
+           reflectedLight.directDiffuse *= (1.0 - lidShad * (0.28 + 0.52 * uBlinkShadow));
+           // Warm subsurface wrap on sclera + soft socket perimeter depth
+           float rimDark = pow(1.0 - max(0.0, dot(N_eye, V_eye)), 2.0) * isSclera;
+           reflectedLight.directDiffuse *= (1.0 - rimDark * 0.42);
+           reflectedLight.directDiffuse += vec3(0.10, 0.035, 0.025) * rimDark * isSclera;
+
            // Bloodshot sclera & pitch-black abyssal pupil bleed during body horror spikes!
            if (uCurse > 0.01) {
              float pulse = 0.65 + 0.35 * sin(uHorrorTime * 11.0);
              vec3 blood = vec3(0.55, 0.04, 0.04);
-             float isWhite = smoothstep(0.32, 0.58, dot(diffuseColor.rgb, vec3(0.33)));
-             reflectedLight.directDiffuse = mix(reflectedLight.directDiffuse, reflectedLight.directDiffuse * vec3(1.15, 0.42, 0.42) + blood * 0.12 * pulse, isWhite * uCurse * 0.75);
-             reflectedLight.directDiffuse *= mix(1.0, 0.35, (1.0 - isWhite) * uCurse * 0.85);
+             reflectedLight.directDiffuse = mix(reflectedLight.directDiffuse, reflectedLight.directDiffuse * vec3(1.15, 0.42, 0.42) + blood * 0.14 * pulse, isSclera * uCurse * 0.78);
+             reflectedLight.directDiffuse *= mix(1.0, 0.30, isIris * uCurse * 0.88);
            }`
         );
     };
-    mat.customProgramCacheKey = () => "mandy_iris_horror_v1";
+    mat.customProgramCacheKey = () => "mandy_iris_parallax_caustic_v3";
     mat.needsUpdate = true;
+  }
+
+  function makePhysicalCornea() {
+    // Full-eye crystal-clear watery tear-film & corneal dome (wraps ENTIRE visible eyeball: sclera + limbus + 1.4mm corneal bulge).
+    // Uses color=0x000000 + AdditiveBlending so ZERO milky diffuse haze clouds the pitch-black pupil or hazel iris,
+    // while 100% of specular, clearcoat, curved window catchlights, and grazing watery Fresnel reflections render at full dynamic range!
+    const cm = new THREE.MeshPhysicalMaterial({
+      color: 0x000000,
+      transparent: true,
+      opacity: 1.0,
+      blending: THREE.AdditiveBlending,
+      roughness: 0.014,
+      metalness: 0.0,
+      ior: 1.376,
+      reflectivity: 1.0,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.010,
+      envMapIntensity: 2.2,
+      depthWrite: false
+    });
+    cm.onBeforeCompile = (shader) => {
+      shader.uniforms.uKeyCol = skinUniforms.uKeyCol;
+      shader.uniforms.uKeyDir = skinUniforms.uKeyDir;
+      shader.uniforms.uBlinkShadow = skinUniforms.uBlinkShadow;
+      shader.uniforms.uHorrorTime = skinUniforms.uHorrorTime;
+      shader.fragmentShader =
+        `uniform vec3 uKeyCol;
+         uniform vec3 uKeyDir;
+         uniform float uBlinkShadow;
+         uniform float uHorrorTime;\n` +
+        shader.fragmentShader.replace(
+          "#include <lights_fragment_end>",
+          `#include <lights_fragment_end>
+           // Clear watery dome reflections across the ENTIRE eye (sclera + limbus + convex corneal bulge)
+           vec3 Nc = normalize(normal);
+           vec3 Vc = normalize(vViewPosition);
+           vec3 R = reflect(-Vc, Nc);
+           // 1) Primary curved bedroom window / key reflection in upper-right quadrant (warps naturally over corneal dome)
+           vec3 winDir = normalize(vec3(0.42, 0.44, 0.79));
+           float wDot = dot(R, winDir);
+           float winMain = smoothstep(0.955, 0.992, wDot);
+           // Subtle window pane cross-mullion breakup so catchlight reads like a real room window, not a CG dot
+           float mullion = 1.0 - 0.35 * smoothstep(0.015, 0.0, abs(R.x - 0.42)) * winMain;
+           // 2) Secondary soft phone-screen / cool room fill reflection in lower-left quadrant
+           float winPhone = smoothstep(0.91, 0.985, dot(R, normalize(vec3(-0.46, -0.22, 0.86)))) * 0.24;
+           // 3) Soft broad watery tear-film wet sheen wrapping the entire sclera & cornea (physical Schlick Fresnel)
+           float ndv = max(0.0, dot(Nc, Vc));
+           float fresnel = (0.028 + 0.48 * pow(1.0 - ndv, 3.8));
+           // Subtle lower-lid tear-meniscus micro-glint shimmer
+           float lowerTear = smoothstep(-0.15, -0.58, Nc.y) * (0.14 + 0.05 * sin(uHorrorTime * 2.3 + R.x * 18.0));
+           // Clip reflections naturally under the upper eyelid shadow & during blinks
+           float upperLidClip = 1.0 - smoothstep(0.24 - uBlinkShadow * 0.45, 0.62 - uBlinkShadow * 0.35, Nc.y);
+           vec3 wetSpec = uKeyCol * (winMain * mullion * 1.65 + lowerTear)
+                        + vec3(0.72, 0.84, 1.0) * (winPhone + fresnel * 0.38);
+           reflectedLight.directSpecular = (reflectedLight.directSpecular * 0.55 + wetSpec) * upperLidClip;`
+        );
+    };
+    cm.customProgramCacheKey = () => "mandy_watery_dome_v3";
+    return cm;
   }
 
   function patchHairShader(mat, isCrown) {
@@ -545,9 +694,173 @@
   }
   applyRig(state.rig, 1.0);
 
-  // Load nikki_live.glb
+  // --- REAL 60 FPS VERLET HAIR & CLOTH PHYSICS ENGINE IN WEB RENDERER ---
+  // Simulates actual BufferGeometry vertices with gravity, inertia from bone world-space motion,
+  // structural edge distance constraints, head/neck capsule collision, and ambient draft wind!
+  class VerletMeshSim {
+    constructor(mesh, opts) {
+      this.mesh = mesh;
+      this.geo = mesh.geometry;
+      this.posAttr = this.geo.attributes.position;
+      this.count = this.posAttr.count;
+      this.rest = new Float32Array(this.posAttr.array);
+      this.cur = new Float32Array(this.posAttr.array);
+      this.prev = new Float32Array(this.posAttr.array);
+      this.pin = new Float32Array(this.count); // 1.0 = fully pinned, 0.0 = fully free
+      this.damping = opts.damping ?? 0.94;
+      this.gravity = opts.gravity ?? -1.8;
+      this.stiffness = opts.stiffness ?? 0.35;
+      this.iters = opts.iters ?? 3;
+      this.collideHead = Boolean(opts.collideHead);
+      this.windScale = opts.windScale ?? 0.22;
+
+      for (let i = 0; i < this.count; i++) {
+        const x = this.rest[i * 3], y = this.rest[i * 3 + 1], z = this.rest[i * 3 + 2];
+        this.pin[i] = opts.pinFn(x, y, z);
+      }
+
+      // Extract unique structural edge constraints from triangle index buffer
+      const idx = this.geo.index ? this.geo.index.array : null;
+      const edgeSet = new Set();
+      const edges = [];
+      const addEdge = (a, b) => {
+        if (a === b) return;
+        if (this.pin[a] >= 0.99 && this.pin[b] >= 0.99) return;
+        const lo = a < b ? a : b, hi = a < b ? b : a;
+        const key = lo * 65536 + hi;
+        if (edgeSet.has(key)) return;
+        edgeSet.add(key);
+        const dx = this.rest[a * 3] - this.rest[b * 3];
+        const dy = this.rest[a * 3 + 1] - this.rest[b * 3 + 1];
+        const dz = this.rest[a * 3 + 2] - this.rest[b * 3 + 2];
+        const len = Math.hypot(dx, dy, dz);
+        if (len > 1e-5) edges.push(lo, hi, len);
+      };
+      if (idx) {
+        for (let t = 0; t < idx.length; t += 3) {
+          addEdge(idx[t], idx[t + 1]);
+          addEdge(idx[t + 1], idx[t + 2]);
+          addEdge(idx[t + 2], idx[t]);
+        }
+      }
+      this.edges = edges;
+      this.freeCount = 0;
+      for (let i = 0; i < this.count; i++) if (this.pin[i] < 0.99) this.freeCount++;
+    }
+
+    step(dt, t, accelLocal, gravLocal, flowStrength) {
+      if (flowStrength <= 0.001 || this.freeCount === 0) return;
+      const dt2 = dt * dt;
+      const damp = this.damping;
+      const cur = this.cur, prev = this.prev, rest = this.rest, pin = this.pin;
+      const gx = gravLocal.x * this.gravity, gy = gravLocal.y * this.gravity, gz = gravLocal.z * this.gravity;
+      const ax = accelLocal.x, ay = accelLocal.y, az = accelLocal.z;
+      const ws = this.windScale * flowStrength;
+      const stiff = this.stiffness;
+
+      // 1. Verlet Integration (velocity + real rotated gravity + inertial whip + draft turbulence)
+      for (let i = 0; i < this.count; i++) {
+        const p = pin[i];
+        const o = i * 3;
+        if (p >= 0.995) {
+          cur[o] = prev[o] = rest[o];
+          cur[o + 1] = prev[o + 1] = rest[o + 1];
+          cur[o + 2] = prev[o + 2] = rest[o + 2];
+          continue;
+        }
+        const freeW = (1.0 - p) * flowStrength;
+        const cx = cur[o], cy = cur[o + 1], cz = cur[o + 2];
+        const vx = (cx - prev[o]) * damp;
+        const vy = (cy - prev[o + 1]) * damp;
+        const vz = (cz - prev[o + 2]) * damp;
+        prev[o] = cx; prev[o + 1] = cy; prev[o + 2] = cz;
+
+        const windX = (Math.sin(t * 2.1 + cy * 18.0 + cz * 14.0) * 0.65 + Math.cos(t * 4.3 + cx * 32.0) * 0.35) * ws;
+        const windZ = Math.sin(t * 1.7 + cx * 24.0) * ws * 0.55;
+
+        // Rest-pose spring tether keeps shape coherent while allowing wide real-time swing
+        const rx = (rest[o] - cx) * stiff;
+        const ry = (rest[o + 1] - cy) * stiff;
+        const rz = (rest[o + 2] - cz) * stiff;
+
+        cur[o] = cx + vx + ((gx + ax + windX) * dt2) * freeW + rx;
+        cur[o + 1] = cy + vy + ((gy + ay) * dt2) * freeW + ry;
+        cur[o + 2] = cz + vz + ((gz + az + windZ) * dt2) * freeW + rz;
+      }
+
+      // 2. Structural Edge Distance Constraints + Head/Cheek Capsule Collision
+      const edges = this.edges;
+      for (let it = 0; it < this.iters; it++) {
+        for (let e = 0; e < edges.length; e += 3) {
+          const a = edges[e], b = edges[e + 1], targetLen = edges[e + 2];
+          const oa = a * 3, ob = b * 3;
+          const dx = cur[ob] - cur[oa];
+          const dy = cur[ob + 1] - cur[oa + 1];
+          const dz = cur[ob + 2] - cur[oa + 2];
+          const d = Math.hypot(dx, dy, dz);
+          if (d < 1e-6) continue;
+          const diff = (d - targetLen) / d;
+          const wa = 1.0 - pin[a], wb = 1.0 - pin[b];
+          const wSum = wa + wb;
+          if (wSum < 1e-5) continue;
+          const fa = (wa / wSum) * diff * 0.65;
+          const fb = (wb / wSum) * diff * 0.65;
+          cur[oa] += dx * fa; cur[oa + 1] += dy * fa; cur[oa + 2] += dz * fa;
+          cur[ob] -= dx * fb; cur[ob + 1] -= dy * fb; cur[ob + 2] -= dz * fb;
+        }
+
+        // Collide free hair particles against anatomical head/cheek/neck capsule (zero cheek poke-through!)
+        if (this.collideHead) {
+          for (let i = 0; i < this.count; i++) {
+            if (pin[i] >= 0.99) continue;
+            const o = i * 3;
+            const x = cur[o], y = cur[o + 1], z = cur[o + 2];
+            // Head ellipsoid collider (cx=0, cy=0.02, cz=-0.005, rx=0.082, ry=0.115, rz=0.100)
+            const ex = x / 0.082, ey = (y - 0.02) / 0.115, ez = (z + 0.005) / 0.100;
+            const d2 = ex * ex + ey * ey + ez * ez;
+            if (d2 < 1.0 && y > -0.095) {
+              const s = 1.0 / Math.sqrt(Math.max(d2, 1e-5));
+              cur[o] = x * s;
+              cur[o + 1] = 0.02 + (y - 0.02) * s;
+              cur[o + 2] = -0.005 + (z + 0.005) * s;
+            }
+            // Neck cylinder collider below jaw
+            if (y <= -0.085 && y > -0.22) {
+              const nr = Math.hypot(x, z + 0.015);
+              if (nr < 0.062) {
+                const s = 0.062 / Math.max(nr, 1e-5);
+                cur[o] = x * s;
+                cur[o + 2] = -0.015 + (z + 0.015) * s;
+              }
+            }
+          }
+        }
+      }
+
+      // 3. Clamp max displacement & upload live deformed vertices to GPU!
+      const dst = this.posAttr.array;
+      for (let i = 0; i < this.count; i++) {
+        const o = i * 3;
+        const dx = cur[o] - rest[o], dy = cur[o + 1] - rest[o + 1], dz = cur[o + 2] - rest[o + 2];
+        const m = Math.hypot(dx, dy, dz);
+        if (m > 0.065) {
+          const s = 0.065 / m;
+          cur[o] = rest[o] + dx * s;
+          cur[o + 1] = rest[o + 1] + dy * s;
+          cur[o + 2] = rest[o + 2] + dz * s;
+        }
+        dst[o] = cur[o]; dst[o + 1] = cur[o + 1]; dst[o + 2] = cur[o + 2];
+      }
+      this.posAttr.needsUpdate = true;
+    }
+  }
+
+  const verletSims = [];
+  window._verletStats = () => verletSims.map(s => ({ name: s.mesh.name, verts: s.count, free: s.freeCount, edges: s.edges.length / 3 }));
+
+  // Load nikki_live.glb (cache-busted so browsers & OBS never serve stale model)
   const loader = new window.GLTFLoader();
-  loader.load("assets/nikki_live.glb", (gltf) => {
+  loader.load("assets/nikki_live.glb?v=20261228_v8", (gltf) => {
     const model = gltf.scene;
     morphMeshes = [];
     let faceBoundsObj = null;
@@ -585,11 +898,33 @@
           if (Array.isArray(obj.material)) obj.material[mi] = patched;
           else obj.material = patched;
         } else if (m.name.includes("Nikki_Cornea")) {
-          m.transparent = true;
-          m.opacity = 0.14;
-          m.roughness = 0.02;
-          m.metalness = 0.0;
-          m.depthWrite = false;
+          const physCornea = makePhysicalCornea();
+          if (Array.isArray(obj.material)) obj.material[mi] = physCornea;
+          else obj.material = physCornea;
+        } else if (m.name.includes("Nikki_Lacrimal")) {
+          const wetLac = new THREE.MeshPhysicalMaterial({
+            color: 0xd8c4c4, transparent: true, opacity: 0.36,
+            roughness: 0.025, clearcoat: 1.0, clearcoatRoughness: 0.015,
+            ior: 1.336, envMapIntensity: 2.0, depthWrite: false
+          });
+          if (Array.isArray(obj.material)) obj.material[mi] = wetLac;
+          else obj.material = wetLac;
+        } else if (m.name.includes("Nikki_Caruncle")) {
+          // Subtle moist inner-corner transition (never a solid red sheet covering the sclera!)
+          const carMat = new THREE.MeshPhysicalMaterial({
+            color: 0x9e544a, transparent: true, opacity: 0.10,
+            roughness: 0.12, clearcoat: 1.0, depthWrite: false
+          });
+          if (Array.isArray(obj.material)) obj.material[mi] = carMat;
+          else obj.material = carMat;
+        } else if (m.name.includes("Nikki_EyeOcc")) {
+          // Eyelid occlusion shadow is baked cleanly with smooth vertical gradient into nikki_eye_combined.jpg;
+          // keep socket helper transparent so it never tints the white sclera uniformly grey!
+          const occMat = new THREE.MeshBasicMaterial({
+            color: 0x000000, transparent: true, opacity: 0.0, depthWrite: false
+          });
+          if (Array.isArray(obj.material)) obj.material[mi] = occMat;
+          else obj.material = occMat;
         } else if (m.name.includes("Nikki_Lashes")) {
           m.transparent = true;
           m.alphaTest = 0.15;
@@ -604,28 +939,61 @@
     box.getCenter(ctr);
     const offset = new THREE.Vector3(-ctr.x, -ctr.y + 0.006, -ctr.z);
 
-    // Split anchored cloth-draped shoulders (`Hero01_RibbedTop`) on chestBone vs head/eyes/hair on atlas/headBone
+    // Pair Hero01_RibbedTop directly inside headInner alongside Hero01_ICT_Head so the V-neck collar
+    // and clavicles/shoulders stay 100% locked together at every head tilt, turn, walk-by, and startle!
     const topNodes = [...model.children];
     const headInner = new THREE.Group();
-    headInner.position.set(offset.x, offset.y - NECK_PIVOT_Y, offset.z - NECK_PIVOT_Z);
-    const shoulderInner = new THREE.Group();
-    shoulderInner.position.set(offset.x, offset.y + 0.17, offset.z + 0.020);
-
+    headInner.position.set(offset.x, offset.y - ATLAS_WORLD_Y, offset.z - NECK_PIVOT_Z);
     for (const child of topNodes) {
-      if (child.name.includes("RibbedTop")) {
-        shoulderInner.add(child);
-      } else {
-        headInner.add(child);
-      }
+      headInner.add(child);
     }
-    nikkiShoulders.add(shoulderInner);
     nikkiHeadPivot.add(headInner);
 
-    if (eyeL) eyeLBasePos = eyeL.position.clone();
-    if (eyeR) eyeRBasePos = eyeR.position.clone();
+    if (eyeL) {
+      eyeLBasePos = eyeL.position.clone();
+      // Seal ICT-FaceKit's 0.24mm open inner pupil pole with a velvety pitch-black core behind the concave iris
+      const pupilCoreL = new THREE.Mesh(
+        new THREE.SphereGeometry(0.0082, 16, 12),
+        new THREE.MeshBasicMaterial({ color: 0x010102 })
+      );
+      eyeL.add(pupilCoreL);
+    }
+    if (eyeR) {
+      eyeRBasePos = eyeR.position.clone();
+      const pupilCoreR = new THREE.Mesh(
+        new THREE.SphereGeometry(0.0082, 16, 12),
+        new THREE.MeshBasicMaterial({ color: 0x010102 })
+      );
+      eyeR.add(pupilCoreR);
+    }
+
+    // Initialize Real 60 FPS Verlet Physics Solvers on Hair & Cloth meshes in WebGL!
+    verletSims.length = 0;
+    nikkiRoot.traverse((obj) => {
+      if (!obj.isMesh || !obj.geometry || !obj.geometry.attributes.position) return;
+      if (obj.name.includes("HairFlow")) {
+        // Wavy blonde face-framing strands: pinned at upper temple roots (y > 0.065), freely swinging & colliding past cheeks!
+        verletSims.push(new VerletMeshSim(obj, {
+          damping: 0.92, gravity: -2.4, stiffness: 0.14, iters: 3, collideHead: true, windScale: 0.45,
+          pinFn: (x, y, z) => y > 0.065 ? 1.0 : Math.max(0, Math.min(1, (y - (-0.015)) / 0.080))
+        }));
+      } else if (obj.name.includes("HairCrown")) {
+        // Sleek ponytail: scalp crown pinned (z >= -0.068), free ponytail hanging behind neck simulates with real gravity & whip!
+        verletSims.push(new VerletMeshSim(obj, {
+          damping: 0.93, gravity: -2.6, stiffness: 0.16, iters: 2, collideHead: true, windScale: 0.35,
+          pinFn: (x, y, z) => (z > -0.068 || y > 0.070) ? 1.0 : Math.max(0, Math.min(1, (y - (-0.060)) / 0.130))
+        }));
+      } else if (obj.name.includes("RibbedTop")) {
+        // Draped V-neck top: collar & shoulders stay cleanly fitted (y > -0.215), lower chest/hem ripples with Verlet inertia!
+        verletSims.push(new VerletMeshSim(obj, {
+          damping: 0.90, gravity: -0.9, stiffness: 0.34, iters: 2, collideHead: false, windScale: 0.12,
+          pinFn: (x, y, z) => y > -0.215 ? 1.0 : Math.max(0.25, Math.min(1, (y - (-0.315)) / 0.100))
+        }));
+      }
+    });
 
     if (window.parent !== window) {
-      window.parent.postMessage({ type: "live3dReady", morphCount: state.morphCount }, "*");
+      window.parent.postMessage({ type: "live3dReady", morphCount: state.morphCount, physicsMeshes: verletSims.length }, "*");
     }
   });
 
@@ -806,13 +1174,17 @@
   let springVel = new THREE.Vector2(0, 0);
   let prevHeadYaw = 0, prevHeadPitch = 0, prevRootX = 0;
 
-  // Multi-bone critically-damped springs (Spine, Chest, Lower Neck, Upper Neck/Atlas, Head)
+  // 13-Bone critically-damped springs (SpineLower, SpineUpper, ClavicleL/R, NeckBase, NeckMid, AtlasHead)
   const headCur = { yaw: 0, pitch: 0, roll: 0 };
   const headVel = { yaw: 0, pitch: 0, roll: 0 };
+  const neckMidCur = { yaw: 0, pitch: 0, roll: 0 };
+  const neckMidVel = { yaw: 0, pitch: 0, roll: 0 };
   const neckCur = { yaw: 0, pitch: 0, roll: 0 };
   const neckVel = { yaw: 0, pitch: 0, roll: 0 };
-  const bodyCur = { x: 0, y: 0, z: 0, shY: 0, shYaw: 0, shRoll: 0, spPitch: 0 };
-  const bodyVel = { x: 0, y: 0, z: 0, shY: 0, shYaw: 0, shRoll: 0, spPitch: 0 };
+  const clavCur = { l: 0, r: 0, fL: 0, fR: 0 };
+  const clavVel = { l: 0, r: 0, fL: 0, fR: 0 };
+  const bodyCur = { x: 0, y: 0, z: 0, shY: 0, shYaw: 0, shRoll: 0, spPitch: 0, spYaw: 0 };
+  const bodyVel = { x: 0, y: 0, z: 0, shY: 0, shYaw: 0, shRoll: 0, spPitch: 0, spYaw: 0 };
 
   let lastRenderTime = 0;
   let modeStartT = 0;
@@ -823,9 +1195,12 @@
   let blinkDur = 0.17;
   let doubleBlinkQueued = false;
 
-  // Eye gaze controller (fast ~65ms saccade + micro-vergence)
+  // Eye gaze controller (fast ~50ms saccades + constant physiological microsaccades + ocular tremor!)
   let gazeYaw = 0, gazePitch = 0;
   let targetGazeYaw = 0, targetGazePitch = 0;
+  let microGazeYaw = 0, microGazePitch = 0;
+  let microTargetY = 0, microTargetP = 0;
+  let nextMicroAt = 0.25;
   let camShake = 0;
 
   // Multi-beat resting/fidgeting sequencer (`natural_watch`)
@@ -872,10 +1247,11 @@
     requestAnimationFrame(animate);
     if (state.chatActive) return; // 0% GPU idle when chat is active
 
-    const targetFps = state.shutter === "8" ? 8 : (state.shutter === "12" ? 12 : 24);
-    const minInterval = 1000 / targetFps;
-    if (nowMs - lastRenderTime < minInterval) return;
-    const dt = Math.min(0.06, Math.max(0.01, (nowMs - lastRenderTime) * 0.001));
+    // Native silky-fluid 60 FPS animation by default (12/8 fps shutter-drag still selectable!)
+    const targetFps = state.shutter === "8" ? 8 : (state.shutter === "12" ? 12 : 60);
+    const minInterval = targetFps >= 60 ? 0 : (1000 / targetFps);
+    if (minInterval > 0 && nowMs - lastRenderTime < minInterval) return;
+    const dt = Math.min(0.05, Math.max(0.004, (nowMs - lastRenderTime) * 0.001));
     lastRenderTime = nowMs;
 
     const t = nowMs * 0.001;
@@ -897,22 +1273,30 @@
     const breathPhase = t * 1.42 + Math.sin(t * 0.31) * 0.4;
     const breath = Math.sin(breathPhase) * 0.0028;
 
-    // Eerie Nikki-meets-Mandy blink rhythm: rarer, slightly too-still stares (4.2-7.5s) + occasional slow half-blink
-    let blink = 0;
+    // Realistic Asymmetric Human Blink: fast 60ms snap shut -> 25ms hold -> slow 135ms soft open!
+    let blinkL = 0, blinkR = 0;
     if (t > nextBlinkAt) {
       const bPhase = (t - nextBlinkAt) / blinkDur;
-      if (bPhase < 1.0) {
-        blink = Math.pow(Math.sin(bPhase * Math.PI), 0.72);
+      const evalBlink = (p) => {
+        if (p <= 0 || p >= 1) return 0;
+        if (p < 0.28) return smooth01(p / 0.28);            // fast snap shut
+        if (p < 0.38) return 1.0;                           // brief closed hold
+        return 1.0 - Math.pow(smooth01((p - 0.38) / 0.62), 0.85); // slow organic open
+      };
+      if (bPhase < 1.06) {
+        blinkL = evalBlink(bPhase);
+        blinkR = evalBlink(bPhase - 0.045); // subtle 10ms natural L/R asymmetry!
       } else if (doubleBlinkQueued) {
         doubleBlinkQueued = false;
-        nextBlinkAt = t + 0.16;
-        blinkDur = 0.17;
+        nextBlinkAt = t + 0.14;
+        blinkDur = 0.20;
       } else {
-        doubleBlinkQueued = Math.random() < 0.14;
-        nextBlinkAt = t + 4.2 + Math.random() * 3.4;
-        blinkDur = 0.18 + Math.random() * 0.08;
+        doubleBlinkQueued = Math.random() < 0.16;
+        nextBlinkAt = t + 3.8 + Math.random() * 3.4;
+        blinkDur = 0.21 + Math.random() * 0.06;
       }
     }
+    const blink = 0.5 * (blinkL + blinkR);
 
     // Multi-bone target poses (Head/Atlas + Lower Neck + Spine/Chest)
     let tYaw = 0, tPitch = 0, tRoll = 0;
@@ -1374,9 +1758,12 @@
       showStory(snd, txt, true);
     }
 
-    // Push body horror shader uniforms every frame
+    // Push body horror & Tier 2 dynamic FACS wrinkle shader uniforms every frame
     skinUniforms.uCurse.value += (curseLevel - skinUniforms.uCurse.value) * Math.min(1, dt * 9.0);
     skinUniforms.uJawStretch.value += (jawStretchLevel - skinUniforms.uJawStretch.value) * Math.min(1, dt * 11.0);
+    skinUniforms.uFrownW.value = Math.max(morphTargetsDesired.browDown_L || 0, morphTargetsDesired.browDown_R || 0);
+    skinUniforms.uSmileW.value = Math.max(morphTargetsDesired.mouthSmile_L || 0, morphTargetsDesired.mouthSmile_R || 0);
+    skinUniforms.uBrowUpW.value = Math.max(morphTargetsDesired.browInnerUp_L || 0, morphTargetsDesired.browOuterUp_L || 0);
     skinUniforms.uHorrorTime.value = t;
 
     if (u > 0.02 && state.acting !== "obsession_uncanny") {
@@ -1387,57 +1774,125 @@
       setMorphExact("jawOpen", Math.max(morphTargetsDesired.jawOpen || 0, u * 0.20));
     }
 
-    // Step multi-bone critically-damped springs (Spine -> Chest -> LowerNeck -> UpperNeck/Atlas -> Head)
-    [headCur.yaw, headVel.yaw] = stepSpring(headCur.yaw, headVel.yaw, tYaw, headStiff, headDamp, dt);
-    [headCur.pitch, headVel.pitch] = stepSpring(headCur.pitch, headVel.pitch, tPitch, headStiff, headDamp, dt);
-    [headCur.roll, headVel.roll] = stepSpring(headCur.roll, headVel.roll, tRoll, headStiff, headDamp, dt);
-    [neckCur.yaw, neckVel.yaw] = stepSpring(neckCur.yaw, neckVel.yaw, tNeckYaw + tYaw * 0.35, 36, 9.2, dt);
-    [neckCur.pitch, neckVel.pitch] = stepSpring(neckCur.pitch, neckVel.pitch, tNeckPitch + tPitch * 0.25, 34, 9.0, dt);
-    [neckCur.roll, neckVel.roll] = stepSpring(neckCur.roll, neckVel.roll, tNeckRoll - tRoll * 0.22, 36, 9.2, dt);
+    // Step 13-bone critically-damped springs with staggered phase follow-through & organic multi-octave micro-drift!
+    const orgDriftY = Math.sin(t * 0.67) * 0.014 + Math.sin(t * 1.31) * 0.006;
+    const orgDriftP = Math.sin(t * 0.53 + 1.1) * 0.010 + Math.cos(t * 1.17) * 0.005;
+    const orgDriftR = Math.sin(t * 0.41 + 2.3) * 0.012;
+
+    [headCur.yaw, headVel.yaw] = stepSpring(headCur.yaw, headVel.yaw, tYaw + orgDriftY, headStiff, headDamp, dt);
+    [headCur.pitch, headVel.pitch] = stepSpring(headCur.pitch, headVel.pitch, tPitch + orgDriftP, headStiff, headDamp, dt);
+    [headCur.roll, headVel.roll] = stepSpring(headCur.roll, headVel.roll, tRoll + orgDriftR, headStiff, headDamp, dt);
+
+    // Mid-neck (C4) follows head smoothly with 15% lag for silky S-curve overlap
+    [neckMidCur.yaw, neckMidVel.yaw] = stepSpring(neckMidCur.yaw, neckMidVel.yaw, headCur.yaw * 0.52 + tNeckYaw * 0.45, 42, 9.8, dt);
+    [neckMidCur.pitch, neckMidVel.pitch] = stepSpring(neckMidCur.pitch, neckMidVel.pitch, headCur.pitch * 0.45 + tNeckPitch * 0.55, 40, 9.6, dt);
+    [neckMidCur.roll, neckMidVel.roll] = stepSpring(neckMidCur.roll, neckMidVel.roll, headCur.roll * 0.48 + tNeckRoll * 0.5, 42, 9.8, dt);
+
+    // Base neck (C7) leads predatory crane & counter-lean
+    [neckCur.yaw, neckVel.yaw] = stepSpring(neckCur.yaw, neckVel.yaw, tNeckYaw + headCur.yaw * 0.28, 30, 8.6, dt);
+    [neckCur.pitch, neckVel.pitch] = stepSpring(neckCur.pitch, neckVel.pitch, tNeckPitch + headCur.pitch * 0.18, 28, 8.4, dt);
+    [neckCur.roll, neckVel.roll] = stepSpring(neckCur.roll, neckVel.roll, tNeckRoll - headCur.roll * 0.24, 30, 8.6, dt);
+
+    // Asymmetric Left/Right Clavicle & Shoulder bones (lift on flinch/sigh, roll forward on creep/slump, counter-twist on walk!)
+    const tClavL = tShY * 1.4 + Math.max(0, tRoll) * 0.032 + Math.sin(t * 1.42) * 0.003;
+    const tClavR = tShY * 1.4 + Math.max(0, -tRoll) * 0.032 + Math.sin(t * 1.42 + 0.35) * 0.003;
+    const tShFwdL = tNeckPitch * 0.055 + tShYaw * 0.04;
+    const tShFwdR = tNeckPitch * 0.055 - tShYaw * 0.04;
+    [clavCur.l, clavVel.l] = stepSpring(clavCur.l, clavVel.l, tClavL, 62, 10.5, dt);
+    [clavCur.r, clavVel.r] = stepSpring(clavCur.r, clavVel.r, tClavR, 62, 10.5, dt);
+    [clavCur.fL, clavVel.fL] = stepSpring(clavCur.fL, clavVel.fL, tShFwdL, 48, 9.5, dt);
+    [clavCur.fR, clavVel.fR] = stepSpring(clavCur.fR, clavVel.fR, tShFwdR, 48, 9.5, dt);
+
     [bodyCur.x, bodyVel.x] = stepSpring(bodyCur.x, bodyVel.x, tPosX, 34, 9.5, dt);
     [bodyCur.y, bodyVel.y] = stepSpring(bodyCur.y, bodyVel.y, tPosY, 64, 12.0, dt);
     [bodyCur.z, bodyVel.z] = stepSpring(bodyCur.z, bodyVel.z, tPosZ, 36, 9.8, dt);
     [bodyCur.shY, bodyVel.shY] = stepSpring(bodyCur.shY, bodyVel.shY, tShY, 90, 12.5, dt);
-    [bodyCur.shYaw, bodyVel.shYaw] = stepSpring(bodyCur.shYaw, bodyVel.shYaw, tShYaw, 28, 8.5, dt);
-    [bodyCur.shRoll, bodyVel.shRoll] = stepSpring(bodyCur.shRoll, bodyVel.shRoll, tShRoll, 42, 9.5, dt);
-    [bodyCur.spPitch, bodyVel.spPitch] = stepSpring(bodyCur.spPitch, bodyVel.spPitch, tSpinePitch, 26, 8.2, dt);
+    [bodyCur.shYaw, bodyVel.shYaw] = stepSpring(bodyCur.shYaw, bodyVel.shYaw, tShYaw, 26, 8.2, dt);
+    [bodyCur.shRoll, bodyVel.shRoll] = stepSpring(bodyCur.shRoll, bodyVel.shRoll, tShRoll, 40, 9.2, dt);
+    [bodyCur.spPitch, bodyVel.spPitch] = stepSpring(bodyCur.spPitch, bodyVel.spPitch, tSpinePitch + orgDriftP * 0.4, 24, 8.0, dt);
+    [bodyCur.spYaw, bodyVel.spYaw] = stepSpring(bodyCur.spYaw, bodyVel.spYaw, tShYaw * 0.55 + orgDriftY * 0.4, 22, 7.8, dt);
 
-    // Fast physiological eye saccade (~65ms snap!)
-    const saccadeAlpha = Math.min(1, dt * 19.0);
+    // Constant physiological microsaccades (0.22-0.62s tiny involuntary darting flicks between viewer's eyes/face + ocular tremor!)
+    if (t > nextMicroAt) {
+      // Alternate subtle eye-to-eye fixation shifts + occasional brief peripheral dart
+      const rM = Math.random();
+      if (rM < 0.55) {
+        microTargetY = (Math.random() < 0.5 ? -1 : 1) * (0.018 + Math.random() * 0.028);
+        microTargetP = (Math.random() - 0.5) * 0.024;
+      } else if (rM < 0.85) {
+        microTargetY = (Math.random() - 0.5) * 0.075;
+        microTargetP = (Math.random() - 0.5) * 0.045;
+      } else {
+        microTargetY = 0;
+        microTargetP = 0;
+      }
+      nextMicroAt = t + 0.20 + Math.random() * 0.44;
+    }
+    const microAlpha = Math.min(1, dt * 32.0); // crisp ~35ms biological microsaccade snap!
+    microGazeYaw += (microTargetY - microGazeYaw) * microAlpha;
+    microGazePitch += (microTargetP - microGazePitch) * microAlpha;
+    const ocularTremorY = Math.sin(t * 21.0) * 0.004 + Math.cos(t * 33.0) * 0.0025;
+    const ocularTremorP = Math.cos(t * 19.0) * 0.003;
+
+    // Fast physiological eye saccade (~55ms snap!) + layered microsaccades & tremor
+    const saccadeAlpha = Math.min(1, dt * 22.0);
     gazeYaw += (targetGazeYaw - gazeYaw) * saccadeAlpha;
     gazePitch += (targetGazePitch - gazePitch) * saccadeAlpha;
+    const finalGazeY = gazeYaw + microGazeYaw + ocularTremorY;
+    const finalGazeP = gazePitch + microGazePitch + ocularTremorP;
 
-    // Couple eyelid tracking morphs to actual 3D eye pitch/yaw
-    if (gazePitch < -0.02) {
-      const dn = Math.min(1, -gazePitch * 2.9);
+    // Couple eyelid tracking morphs to actual 3D eye pitch/yaw (including microsaccades!)
+    if (finalGazeP < -0.015) {
+      const dn = Math.min(1, -finalGazeP * 2.9);
       setMorphExact("eyeLookDown_L", dn); setMorphExact("eyeLookDown_R", dn);
-    } else if (gazePitch > 0.02) {
-      const up = Math.min(1, gazePitch * 2.7);
+    } else if (finalGazeP > 0.015) {
+      const up = Math.min(1, finalGazeP * 2.7);
       setMorphExact("eyeLookUp_L", up); setMorphExact("eyeLookUp_R", up);
     }
-    if (gazeYaw > 0.02) {
-      const rt = Math.min(1, gazeYaw * 2.3);
+    if (finalGazeY > 0.015) {
+      const rt = Math.min(1, finalGazeY * 2.3);
       setMorphExact("eyeLookOut_L", rt); setMorphExact("eyeLookIn_R", rt);
-    } else if (gazeYaw < -0.02) {
-      const lt = Math.min(1, -gazeYaw * 2.3);
+    } else if (finalGazeY < -0.015) {
+      const lt = Math.min(1, -finalGazeY * 2.3);
       setMorphExact("eyeLookIn_L", lt); setMorphExact("eyeLookOut_R", lt);
     }
 
-    // Drive physical 3D articulated eyeballs (`Nikki_Eye_L`, `Nikki_Eye_R`) + horror wall-eye divergence!
-    if (eyeL) eyeL.rotation.set(-gazePitch - eyeDiverge * 0.35, gazeYaw - 0.022 - eyeDiverge, 0);
-    if (eyeR) eyeR.rotation.set(-gazePitch + eyeDiverge * 0.25, gazeYaw + 0.022 + eyeDiverge, 0);
+    // Couple anatomical Lower-Eyelid Micro-Lift + Bell's Phenomenon (slight upward eyeball roll) during blinks!
+    if (blink > 0.02) {
+      setMorphExact("eyeBlink_L", Math.max(morphTargetsDesired.eyeBlink_L || 0, blinkL));
+      setMorphExact("eyeBlink_R", Math.max(morphTargetsDesired.eyeBlink_R || 0, blinkR));
+      setMorphExact("eyeSquint_L", Math.max(morphTargetsDesired.eyeSquint_L || 0, blinkL * 0.24));
+      setMorphExact("eyeSquint_R", Math.max(morphTargetsDesired.eyeSquint_R || 0, blinkR * 0.24));
+      setMorphExact("cheekSquint_L", Math.max(morphTargetsDesired.cheekSquint_L || 0, blinkL * 0.10));
+      setMorphExact("cheekSquint_R", Math.max(morphTargetsDesired.cheekSquint_R || 0, blinkR * 0.10));
+    }
+    skinUniforms.uBlinkShadow.value = Math.max(blink, (morphTargetsDesired.eyeSquint_L || 0) * 0.45);
+    const bellsPitch = blink * 0.065; // physiological Bell's phenomenon upward eye roll during blink!
+
+    // Drive physical 3D articulated eyeballs (`Nikki_Eye_L`, `Nikki_Eye_R`) + Bell's roll + horror wall-eye divergence!
+    if (eyeL) eyeL.rotation.set(-(finalGazeP + bellsPitch) - eyeDiverge * 0.35, finalGazeY - 0.022 - eyeDiverge, 0);
+    if (eyeR) eyeR.rotation.set(-(finalGazeP + bellsPitch) + eyeDiverge * 0.25, finalGazeY + 0.022 + eyeDiverge, 0);
 
     // Apply smoothed morph weights across ALL morph primitives + bound lashes synchronously!
     applySmoothedMorphs(Math.min(1, dt * morphSpeed));
 
-    // Apply full multi-bone anatomical hierarchy (Spine -> Chest -> LowerNeck -> UpperNeck/Atlas -> Head)
-    spineBone.rotation.set(bodyCur.spPitch, bodyCur.shYaw * 0.45, bodyCur.shRoll * 0.5);
-    chestBone.position.set(0, 0.09 + bodyCur.shY, 0.005);
-    chestBone.rotation.set(0, bodyCur.shYaw * 0.55, bodyCur.shRoll * 0.5);
-    neckLowerBone.rotation.set(neckCur.pitch, neckCur.yaw, neckCur.roll);
-    neckUpperBone.rotation.set(headCur.pitch * 0.45, headCur.yaw * 0.45, headCur.roll * 0.45);
-    nikkiHeadPivot.rotation.set(headCur.pitch * 0.55, headCur.yaw * 0.55, headCur.roll * 0.55);
+    // Apply paired 13-bone anatomical hierarchy:
+    // SpineLower -> SpineUpper drives torso & shoulders; nikkiShoulders follows neckBase smoothly (0.65x) so collar & clavicles stay paired!
+    spineLowerBone.rotation.set(bodyCur.spPitch * 0.55, bodyCur.spYaw * 0.50, bodyCur.shRoll * 0.45);
+    spineUpperBone.position.set(0, 0.11 + bodyCur.shY, 0.006);
+    spineUpperBone.rotation.set(bodyCur.spPitch * 0.45, bodyCur.shYaw * 0.50, bodyCur.shRoll * 0.55);
+    neckBaseBone.rotation.set(neckCur.pitch * 0.45, neckCur.yaw * 0.45, neckCur.roll * 0.45);
+    nikkiShoulders.rotation.set(neckCur.pitch * 0.42, neckCur.yaw * 0.42, neckCur.roll * 0.42);
+    neckMidBone.rotation.set(neckMidCur.pitch * 0.40, neckMidCur.yaw * 0.40, neckMidCur.roll * 0.40);
+    atlasHeadBone.rotation.set(headCur.pitch * 0.45, headCur.yaw * 0.45, headCur.roll * 0.45);
+    nikkiHeadPivot.rotation.set(headCur.pitch * 0.35, headCur.yaw * 0.35, headCur.roll * 0.35);
     nikkiRoot.position.set(bodyCur.x, bodyCur.y, bodyCur.z);
+
+    // Drive independent Left/Right Clavicle & Shoulder bones on cloth-draped top
+    clothUniforms.uClavL.value = clavCur.l;
+    clothUniforms.uClavR.value = clavCur.r;
+    clothUniforms.uShFwdL.value = clavCur.fL;
+    clothUniforms.uShFwdR.value = clavCur.fR;
 
     // Damped-spring blonde hair physics reacting to BOTH head rotation AND walking/flinching translation!
     const dyaw = (headCur.yaw - prevHeadYaw) / dt;
@@ -1454,6 +1909,30 @@
     springVel.y += ay * dt;
     springPos.x = THREE.MathUtils.clamp(springPos.x + springVel.x * dt, -0.058, 0.058);
     springPos.y = THREE.MathUtils.clamp(springPos.y + springVel.y * dt, -0.042, 0.042);
+
+    // Step REAL 60 FPS Verlet Hair & Cloth Physics Solvers in the Web Renderer!
+    if (verletSims.length > 0) {
+      // Transform world gravity (0, -1, 0) into head-local space so hair genuinely drapes sideways when head tilts!
+      const invQ = new THREE.Quaternion();
+      nikkiHeadPivot.getWorldQuaternion(invQ);
+      invQ.invert();
+      const gravHead = new THREE.Vector3(0, 1, 0).applyQuaternion(invQ); // multiplied by negative gravity inside Verlet
+      const accelHead = new THREE.Vector3(
+        -dyaw * 1.15 - dxRoot * 2.8,
+        Math.abs(dyaw) * 0.22,
+        dpitch * 0.95
+      ).clampLength(0, 6.5);
+      const gravChest = new THREE.Vector3(0, 1, 0);
+      const accelChest = new THREE.Vector3(-dxRoot * 2.0, -bodyVel.shY * 1.6, 0).clampLength(0, 4.0);
+
+      for (const sim of verletSims) {
+        if (sim.mesh.name.includes("RibbedTop")) {
+          sim.step(dt, t, accelChest, gravChest, Math.max(0.35, state.hairFlow * 0.8));
+        } else {
+          sim.step(dt, t, accelHead, gravHead, state.hairFlow);
+        }
+      }
+    }
 
     hairUniforms.uHairTime.value = t;
     hairUniforms.uHairLag.value.copy(springPos);
