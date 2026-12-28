@@ -2728,10 +2728,30 @@ def make_handler(engine: StoryDirectorEngine, library: MediaLibrary):
             except (BrokenPipeError, ConnectionResetError):
                 pass
 
+        def _serve_asset(self, rel_path: str) -> None:
+            clean = os.path.basename(urllib.parse.unquote(rel_path))
+            if clean not in ("three_bundle.js", "nikki_live.glb"):
+                self._send_json({"error": "asset not found"}, 404)
+                return
+            fpath = Path(__file__).resolve().parent / "assets" / clean
+            if not fpath.is_file():
+                self._send_json({"error": "asset missing"}, 404)
+                return
+            ctype = "application/javascript; charset=utf-8" if clean.endswith(".js") else "model/gltf-binary"
+            self._send_bytes(200, ctype, fpath.read_bytes())
+
         def do_GET(self) -> None:
             p = urllib.parse.urlparse(self.path).path
             if p in ("/", "/index.html", "/overlay"):
                 self._send_bytes(200, "text/html; charset=utf-8", OVERLAY_HTML.encode("utf-8"))
+            elif p == "/live3d":
+                l3d = Path(__file__).resolve().parent / "docs" / "live3d.html"
+                if l3d.is_file():
+                    self._send_bytes(200, "text/html; charset=utf-8", l3d.read_bytes())
+                else:
+                    self._send_json({"error": "live3d.html not found"}, 404)
+            elif p.startswith("/assets/"):
+                self._serve_asset(p[len("/assets/"):])
             elif p == "/favicon.ico":
                 self.send_response(204)
                 self.end_headers()
