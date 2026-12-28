@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
-<title>Cursed Phone Director v3 — LAM 3D Gaussian Avatar + OBS Plugin</title>
+<title>Cursed Phone Director v3 — Live 3D Mandy + OBS Plugin</title>
 <style>
   :root {
     color-scheme: dark;
@@ -227,7 +227,7 @@
     <section>
       <h1>Live 3D character.<br>Clean Twitch chat first.</h1>
       <p class="lead">
-        Drop-in OBS Python script driving a real-time <strong>SIGGRAPH LAM 3D Gaussian Splatting</strong> avatar (<code>lam_avatar.zip</code>, 4.1&nbsp;MB · 52 ARKit blendshapes) through our WebGL2 horror post pipeline. Snaps to clean chat in 0&nbsp;ms.
+        Drop-in OBS Python script driving a real-time <strong>55-FACS 3D Mandy</strong> (<code>nikki_live.glb</code> · Cycles AO + terminator SSS + articulated 3D eyes + blonde ponytail &amp; flowing face-framing strands) with Pixar multi-beat acting and WebGL2 horror post. Snaps to clean chat in 0&nbsp;ms.
       </p>
 
       <div class="cta-row">
@@ -248,13 +248,15 @@
 
       <div class="rack" aria-label="Live 3D Character & Horror Post Controls">
         <div class="rack-top">
-          <span class="rack-title">Live 3D Gaussian Avatar (52 ARKit) + Horror FX</span>
+          <span class="rack-title">Live 3D Mandy (55 FACS + 3D Eyes + Blonde Hair Physics) + Horror FX</span>
           <div class="rack-btns">
             <button type="button" class="btn primary" id="nextBehBtn">Next Behavior</button>
+            <button type="button" id="startleBtn">Noise Startle</button>
+            <button type="button" id="walkBtn">Walk By</button>
             <button type="button" id="pivotBtn">Two-Faced Pivot</button>
-            <button type="button" id="uncannyBtn">Obsession Uncanny</button>
+            <button type="button" id="uncannyBtn">Obsession</button>
             <button type="button" id="flashBtn">2-Frame Flash</button>
-            <button type="button" class="btn danger" id="chatSnapBtn">Send Chat (0ms Snap)</button>
+            <button type="button" class="btn danger" id="chatSnapBtn">Send Chat (0ms)</button>
             <button type="button" id="resetBtn">Reset</button>
           </div>
         </div>
@@ -263,7 +265,9 @@
           <div class="sel-item">
             <label for="selActing">Acting Mode</label>
             <select id="selActing">
-              <option value="natural_watch">Natural 3:45 AM</option>
+              <option value="natural_watch">Natural Resting &amp; Fidget</option>
+              <option value="noise_startle">Startled by Loud Noise</option>
+              <option value="walk_by">Walk By + Double-Take</option>
               <option value="two_faced_pivot">Two-Faced Pivot</option>
               <option value="doorway_peer">Doorway Peer</option>
               <option value="reading_chat">Reading Chat</option>
@@ -273,8 +277,8 @@
           <div class="sel-item">
             <label for="selRig">3D Lighting Rig</label>
             <select id="selRig">
-              <option value="bedroom_345am">bedroom_345am</option>
               <option value="nightstand_tungsten">nightstand_tungsten</option>
+              <option value="bedroom_345am">bedroom_345am</option>
               <option value="hallway_door_crack">hallway_door_crack</option>
               <option value="phone_screen_glow">phone_screen_glow</option>
               <option value="dying_ballast">dying_ballast</option>
@@ -316,15 +320,15 @@
           <div class="sl-item"><label for="fxUncanny">Uncanny</label><input id="fxUncanny" type="range" min="0" max="1" step="0.01" value="0.00"><span class="sl-val" id="vUncanny">0.00</span></div>
         </div>
 
-        <div class="status-line" id="statusLine" aria-live="polite">Loading LAM 3D Gaussian Splatting avatar (lam_avatar.zip · 52 ARKit blendshapes)…</div>
+        <div class="status-line" id="statusLine" aria-live="polite">Loading Live 3D Nikki (nikki_live.glb · 55 FACS morphs + SSS skin + flowing hair)…</div>
       </div>
     </section>
 
     <section class="sim-col" aria-label="Live 3D Character Overlay">
       <div class="phone">
-        <iframe id="overlayFrame" src="live3d.html" title="Cursed Phone Director v3 Live 3D Character Overlay"></iframe>
+        <iframe id="overlayFrame" src="live3d.html?rig=nightstand_tungsten" title="Cursed Phone Director v3 Live 3D Mandy Overlay"></iframe>
       </div>
-      <div class="ep-meta" id="epMeta">lam_avatar.zip · LAM 3D Gaussian Splat · bedroom_345am</div>
+      <div class="ep-meta" id="epMeta">nikki_live.glb · Mandy Blonde Ponytail + 3D Eyes · nightstand_tungsten</div>
     </section>
   </div>
 </main>
@@ -355,7 +359,7 @@
 
   window.addEventListener("message", (ev) => {
     if (ev.data && ev.data.type === "live3dReady") {
-      statusEl.textContent = `LAM 3D Gaussian Avatar active (${ev.data.morphCount} ARKit blendshapes + WebGL2 horror post).`;
+      statusEl.textContent = `Live 3D Nikki active (${ev.data.morphCount} FACS morphs + SSS skin + flowing hair).`;
     }
   });
 
@@ -366,7 +370,7 @@
     } catch { statusEl.textContent = "Select the CLI command above to copy."; }
   });
 
-  const MODES = ["natural_watch", "two_faced_pivot", "doorway_peer", "reading_chat", "obsession_uncanny"];
+  const MODES = ["natural_watch", "noise_startle", "walk_by", "two_faced_pivot", "doorway_peer", "reading_chat", "obsession_uncanny"];
   let snapTimer = 0;
 
   function setActing(m) {
@@ -374,13 +378,15 @@
     selActing.value = m;
     post3d({ type: "setActing", mode: m });
     epMeta.textContent = `nikki_live.glb · ${m} · ${selRig.value}`;
-    statusEl.textContent = `Acting mode: ${m} (live 3D morphs + flowing hair).`;
+    statusEl.textContent = `Acting mode: ${m} (55 FACS + articulated 3D eyes + flowing blonde hair).`;
   }
 
   document.getElementById("nextBehBtn").addEventListener("click", () => {
     const idx = (MODES.indexOf(selActing.value) + 1) % MODES.length;
     setActing(MODES[idx]);
   });
+  document.getElementById("startleBtn").addEventListener("click", () => setActing("noise_startle"));
+  document.getElementById("walkBtn").addEventListener("click", () => setActing("walk_by"));
   document.getElementById("pivotBtn").addEventListener("click", () => setActing("two_faced_pivot"));
   document.getElementById("uncannyBtn").addEventListener("click", () => setActing("obsession_uncanny"));
   document.getElementById("flashBtn").addEventListener("click", () => {
@@ -434,7 +440,7 @@
 
   document.getElementById("resetBtn").addEventListener("click", () => {
     selActing.value = "natural_watch";
-    selRig.value = "bedroom_345am";
+    selRig.value = "nightstand_tungsten";
     selLut.value = "auto";
     selShutter.value = "auto";
     for (const [id, vid, , def] of SLIDERS) {
@@ -442,8 +448,9 @@
       document.getElementById(vid).textContent = def.toFixed(2);
     }
     post3d({ type: "reset" });
-    epMeta.textContent = "nikki_live.glb · natural_watch · bedroom_345am";
-    statusEl.textContent = "Reset to natural 3:45 AM 3D watch.";
+    post3d({ type: "setRig", rig: "nightstand_tungsten" });
+    epMeta.textContent = "nikki_live.glb · natural_watch · nightstand_tungsten";
+    statusEl.textContent = "Reset to natural resting & fidget watch.";
   });
 })();
 </script>

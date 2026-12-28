@@ -2730,14 +2730,14 @@ def make_handler(engine: StoryDirectorEngine, library: MediaLibrary):
 
         def _serve_asset(self, rel_path: str) -> None:
             clean = os.path.basename(urllib.parse.unquote(rel_path))
-            if clean not in ("three_bundle.js", "lam_bundle.js", "lam_avatar.zip"):
+            if clean not in ("three_bundle.js", "nikki_live.glb"):
                 self._send_json({"error": "asset not found"}, 404)
                 return
             fpath = Path(__file__).resolve().parent / "assets" / clean
             if not fpath.is_file():
                 self._send_json({"error": "asset missing"}, 404)
                 return
-            ctype = "application/javascript; charset=utf-8" if clean.endswith(".js") else "application/zip"
+            ctype = "application/javascript; charset=utf-8" if clean.endswith(".js") else "model/gltf-binary"
             self._send_bytes(200, ctype, fpath.read_bytes())
 
         def do_GET(self) -> None:
