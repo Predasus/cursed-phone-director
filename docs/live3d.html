@@ -608,11 +608,12 @@
            float fresnel = (0.028 + 0.48 * pow(1.0 - ndv, 3.8));
            // Subtle lower-lid tear-meniscus micro-glint shimmer
            float lowerTear = smoothstep(-0.15, -0.58, Nc.y) * (0.14 + 0.05 * sin(uHorrorTime * 2.3 + R.x * 18.0));
-           // Clip reflections naturally under the upper eyelid shadow & during blinks
+           // Clip reflections naturally under the upper eyelid shadow & completely zero out during full closed blink!
            float upperLidClip = 1.0 - smoothstep(0.24 - uBlinkShadow * 0.45, 0.62 - uBlinkShadow * 0.35, Nc.y);
+           float blinkSeal = 1.0 - smoothstep(0.62, 0.88, uBlinkShadow);
            vec3 wetSpec = uKeyCol * (winMain * mullion * 1.65 + lowerTear)
                         + vec3(0.72, 0.84, 1.0) * (winPhone + fresnel * 0.38);
-           reflectedLight.directSpecular = (reflectedLight.directSpecular * 0.55 + wetSpec) * upperLidClip;`
+           reflectedLight.directSpecular = (reflectedLight.directSpecular * 0.55 + wetSpec) * upperLidClip * blinkSeal;`
         );
     };
     cm.customProgramCacheKey = () => "mandy_watery_dome_v3";
@@ -688,6 +689,10 @@
            // Marschner TT warm backlighting rim transmission through wavy tips
            float wrapBack = max(0.0, dot(-N, L) * 0.5 + 0.5);
            float rimTT = pow(1.0 - abs(dot(N, V)), 2.4) * pow(wrapBack, 1.8) * 0.26;
+           // Symmetric 3D dark ash-brown crown root shadow (Mandy GTA VI balayage, zero UV-seam!)
+           float crownRoot = smoothstep(0.055, 0.145, vHairY);
+           reflectedLight.directDiffuse *= mix(1.0, 0.52, crownRoot);
+           reflectedLight.indirectDiffuse *= mix(1.0, 0.52, crownRoot);
            reflectedLight.directSpecular += (vec3(0.96, 0.92, 0.84) * specR + vec3(0.84, 0.68, 0.42) * (specTRT + rimTT)) * uKeyCol;`
         );
     };
@@ -886,7 +891,7 @@
 
   // Load nikki_live.glb (cache-busted so browsers & OBS never serve stale model)
   const loader = new window.GLTFLoader();
-  loader.load("assets/nikki_live.glb?v=20261228_v13", (gltf) => {
+  loader.load("assets/nikki_live.glb?v=20261228_v15", (gltf) => {
     const model = gltf.scene;
     morphMeshes = [];
     let faceBoundsObj = null;
@@ -1504,12 +1509,12 @@
   let camRollCur = 0;
   let camFovCur = 26;
   const CREEPY_LINES = [
-    ["SIGNAL // 03:17", "STOP LOOKING AT MY TEETH"],
-    ["CAM_FEED_ERR", "WHY IS THE CAMERA STILL ON"],
-    ["UNKNOWN", "I CAN HEAR YOU BREATHING"],
-    ["GLASS_SENSOR", "LET ME OUT OF THE SCREEN"],
-    ["OBS_HOOK", "DON'T BLINK OR IT MOVES CLOSER"],
-    ["MEM_CORRUPT", "IT'S RIGHT BEHIND YOUR CHAIR"]
+    ["KEY LENTO // 03:17", "WHAT'S UP JASON? WHY DON'T YOU LIKE ME?"],
+    ["PIPEWORK // SINK", "WHO ARE YOU WITH? ... YOU'RE LYING."],
+    ["LEONIDA KEYS", "I WANTED TO LIGHT HIS HOUSE ON FIRE SO MANY TIMES"],
+    ["MANDY // TEXT", "IF YOU WEREN'T SO HOT I'D CHOP ALL YOUR FINGERS OFF"],
+    ["BACKYARD // 03:17", "IT'S THE PRISON WIFE."],
+    ["BATHROOM // MOP", "DON'T LOOK IN THE KITCHEN SINK PIPE."]
   ];
 
   function pickNextIdleBeat(t) {
@@ -1706,8 +1711,8 @@
 
       // 3) Coupled FACS Psychological State Expressions (staggered 80ms after gaze shift)
       const emoW = smooth01((dtGoal - 0.08) / 0.32);
-      setMorphExact("eyeBlink_L", blink * 0.96);
-      setMorphExact("eyeBlink_R", blink * 0.94);
+      setMorphExact("eyeBlink_L", blink * 1.04);
+      setMorphExact("eyeBlink_R", blink * 1.02);
       if (g.emo === "suspicious" || g.emo === "paranoid") {
         setMorphExact("browDown_L", 0.54 * emoW); setMorphExact("browDown_R", 0.48 * emoW);
         setMorphExact("eyeSquint_L", 0.44 * emoW); setMorphExact("eyeSquint_R", 0.40 * emoW);

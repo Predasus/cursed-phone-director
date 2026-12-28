@@ -97,10 +97,10 @@ def regrade_artist_hair_to_mandy_blonde(src_png, out_rgba_path, out_nrm_path, ta
     else:
         t = lum
 
-    # 3-stop Mandy GTA VI cool ash-bronde / dirty-blonde balayage (locked to mandy_turnaround_proportions.png, zero banana-yellow!)
-    c0 = np.array([0.065, 0.052, 0.038], dtype=np.float32)
-    c1 = np.array([0.240, 0.198, 0.142], dtype=np.float32)
-    c2 = np.array([0.500, 0.428, 0.305], dtype=np.float32)
+    # 3-stop EXACT Mandy GTA VI gallery balayage (media_1798495166266_a06a96cd.jpg: dark brunette roots -> muted ash-bronde tips!)
+    c0 = np.array([0.042, 0.032, 0.022], dtype=np.float32)
+    c1 = np.array([0.145, 0.118, 0.082], dtype=np.float32)
+    c2 = np.array([0.365, 0.310, 0.215], dtype=np.float32)
     t_lo = np.clip(t / 0.52, 0.0, 1.0)[:, :, None]
     t_hi = np.clip((t - 0.52) / 0.48, 0.0, 1.0)[:, :, None]
     out_rgb = np.where(t[:, :, None] < 0.52, c0 * (1.0 - t_lo) + c1 * t_lo, c1 * (1.0 - t_hi) + c2 * t_hi)
@@ -351,9 +351,9 @@ def generate_pbr_textures(head_obj=None):
     )
     hair_nrm = downsample_avg(load_exr_np(os.path.join(CC0_HAIR_DIR, "elvs_keylth_hair", "keylthnormals.png"))[:, :, :3], 1024)
     save_np_image(hair_nrm, os.path.join(TEX_DIR, "mandy_ponytail_normal.jpg"), fmt="JPEG", quality=90)
-    # Rich dark charcoal-black cotton fabric with real artist-baked fold AO & weave normal map (NOT flat light grey!)
+    # Mandy GTA VI pale seafoam-white scoop-neck cotton tank top (locked to Key Lento gallery shot!) with real fold AO & weave normal
     top_ao = downsample_avg(load_exr_np(os.path.join(CC0_CLOTHES_DIR, "female_sportsuit01", "female_sportsuit01_ao.png"))[:, :, :3], 1024)
-    top_col = np.clip(top_ao * np.array([0.018, 0.020, 0.025], dtype=np.float32), 0.0, 1.0)
+    top_col = np.clip(top_ao * np.array([0.24, 0.28, 0.26], dtype=np.float32), 0.0, 1.0)
     save_np_image(lin_to_srgb(top_col), os.path.join(TEX_DIR, "mandy_top_albedo.jpg"), fmt="JPEG", quality=92)
     top_nrm = downsample_avg(load_exr_np(os.path.join(CC0_CLOTHES_DIR, "female_sportsuit01", "female_sportsuit01_normal.png"))[:, :, :3], 1024)
     save_np_image(top_nrm, os.path.join(TEX_DIR, "mandy_top_normal.jpg"), fmt="JPEG", quality=90)
@@ -415,13 +415,14 @@ def generate_pbr_textures(head_obj=None):
         + crop[iy + 1, ix] * fy * (1.0 - fx)
         + crop[iy + 1, ix + 1] * fy * fx
     )
-    # 1) Fill MakeHuman's hollow grey pupil cutout with a true velvety pitch-black human pupil (indoor 3.8mm dilation)
-    # 2) Slightly deepen iris saturation/value so golden-hazel reads rich & photographic under warm tungsten key
+    # 1) Deep warm chestnut/espresso-brown iris matching Mandy's exact GTA VI Key Lento close-up (not pale yellow!)
+    # 2) Fill MakeHuman's hollow grey pupil cutout with a true velvety pitch-black human pupil (indoor 3.8mm dilation)
     dist_c = np.hypot(gx - 0.5, gy - 0.5)
     iris_zone = np.clip((0.46 - dist_c) / 0.06, 0.0, 1.0)[:, :, None]
-    eye_comb = eye_comb * (1.0 - iris_zone * 0.22)
+    espresso_tint = np.array([0.46, 0.34, 0.24], dtype=np.float32)[None, None, :]
+    eye_comb = eye_comb * (1.0 - iris_zone) + (eye_comb * espresso_tint) * iris_zone
     pupil_edge = np.clip((dist_c - 0.142) / 0.024, 0.0, 1.0)[:, :, None]
-    pupil_col = np.array([0.012, 0.012, 0.016], dtype=np.float32)[None, None, :]
+    pupil_col = np.array([0.010, 0.010, 0.014], dtype=np.float32)[None, None, :]
     eye_comb = eye_comb * pupil_edge + pupil_col * (1.0 - pupil_edge)
     # Subtle soft upper-eyelid ambient shadow gradient only (keeps 100% of photo-real iris fibers & capillary veins intact!)
     upper_occ = (np.clip((gy - 0.60) / 0.34, 0.0, 1.0) ** 1.4) * 0.38
@@ -645,6 +646,14 @@ def build_mandy_ponytail_and_face_framing(head_obj):
         sx=0.105, sy=0.105, sz=0.105, ty=0.012, tz=-0.018,
         min_clear=0.0,
     )
+    # Gently lift & sweep the low front bang lock back ~6mm so both eyes & eyeliner stay 100% clear on 3/4 turns!
+    cme = crown_obj.data
+    for v in cme.vertices:
+        if v.co.y < -0.068 and v.co.z > 0.010 and v.co.z < 0.095 and abs(v.co.x) < 0.072:
+            lift = max(0.0, min(1.0, (-0.068 - v.co.y) / 0.032))
+            v.co.z += lift * 0.011
+            v.co.y += lift * 0.006
+    cme.update()
     crown_obj.data.materials.append(mat_pony)
     print(f"[HairGroom] Fitted CC0 layered open-face wavy hair (elvs_keylth_hair_m1.obj, {len(crown_obj.data.vertices)} verts).", flush=True)
 
@@ -930,19 +939,19 @@ def simulate_fitted_cloth_top(head_obj):
     for e in tme.edges:
         adj[e.vertices[0]].add(e.vertices[1])
         adj[e.vertices[1]].add(e.vertices[0])
-    # Smooth upper collar rim vertices 4 iterations so the V-neck sits flat and tailored along the collarbones
-    for _ in range(4):
+    # Smooth upper collar rim vertices 7 iterations & round the two sharp inner collar corners smoothly along the collarbones
+    for _ in range(7):
         new_pos = {}
         for vi, v in enumerate(tme.vertices):
-            if v.co.z > -0.165 and adj[vi]:
+            if v.co.z > -0.172 and adj[vi]:
                 avg = Vector((0.0, 0.0, 0.0))
                 for nb in adj[vi]:
                     avg += tme.vertices[nb].co
                 avg /= len(adj[vi])
-                # Blend toward smooth neighbor average + gently relax any upward spike
-                p = v.co.lerp(avg, 0.55)
-                if p.z > -0.132:
-                    p.z = -0.132 + (p.z - (-0.132)) * 0.25
+                p = v.co.lerp(avg, 0.58)
+                # Gently curve outer-collar tabs down so neckline forms a clean tailored scoop/V-neck
+                if p.z > -0.138:
+                    p.z = -0.138 + (p.z - (-0.138)) * 0.20
                 new_pos[vi] = p
         for vi, p in new_pos.items():
             tme.vertices[vi].co = p
