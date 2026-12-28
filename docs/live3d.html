@@ -258,39 +258,24 @@
   doorGroup.visible = false;
   scene.add(doorGroup);
 
-  // --- 13-Bone Hierarchical Articulated Upper-Body + Facial Skeleton ---
-  // Chain: pelvisRoot -> spineLowerBone -> spineUpperBone -> [clavicleL/R -> shoulderL/R] + [neckBaseBone -> neckMidBone -> atlasHeadBone -> eyeL/eyeR + jawBone]
+  // --- Real glTF 2.0 Skinned Skeleton (`Nikki_Rig`) ---
+  // Bones loaded directly from nikki_live.glb: spine_chest -> [clavicle_L/R] + [neck_01 -> neck_02 -> head -> eye_L/R]
   const nikkiRoot = new THREE.Group();
   scene.add(nikkiRoot);
+  const realBones = Object.create(null);
+  const _tmpEul = new THREE.Euler(0, 0, 0, "YXZ");
+  const _tmpQ = new THREE.Quaternion();
+  const _tmpQ2 = new THREE.Quaternion();
 
-  const spineLowerBone = new THREE.Group();
-  spineLowerBone.position.set(0, -0.28, -0.028);
-  nikkiRoot.add(spineLowerBone);
-
-  const spineUpperBone = new THREE.Group();
-  spineUpperBone.position.set(0, 0.11, 0.006); // y = -0.17 world
-  spineLowerBone.add(spineUpperBone);
-
-  const nikkiShoulders = new THREE.Group();
-  spineUpperBone.add(nikkiShoulders);
-
-  const neckBaseBone = new THREE.Group();
-  neckBaseBone.position.set(0, 0.042, -0.004); // y = -0.128 world (exact V-neck collar / C7 seam)
-  spineUpperBone.add(neckBaseBone);
-
-  const neckMidBone = new THREE.Group();
-  neckMidBone.position.set(0, 0.038, 0.001); // y = -0.090 world (C4)
-  neckBaseBone.add(neckMidBone);
-
-  const atlasHeadBone = new THREE.Group();
-  atlasHeadBone.position.set(0, 0.037, 0.001); // y = -0.053 world (C1 Atlas)
-  neckMidBone.add(atlasHeadBone);
-
-  const nikkiHeadPivot = new THREE.Group();
-  atlasHeadBone.add(nikkiHeadPivot);
-  const ATLAS_WORLD_Y = -0.053;
-  const NECK_BASE_WORLD_Y = -0.128;
-  const NECK_PIVOT_Z = -0.036; // True posterior cervical spine axis (behind earlobes, prevents throat crush & telescoping!)
+  function setBoneCharRot(name, rx, ry, rz) {
+    const b = realBones[name];
+    if (!b || !b.userData.restQ) return;
+    _tmpEul.set(rx, ry, rz, "YXZ");
+    _tmpQ.setFromEuler(_tmpEul);
+    _tmpQ2.copy(b.userData.invWorldRestQ).multiply(_tmpQ).multiply(b.userData.worldRestQ);
+    b.quaternion.copy(b.userData.restQ).multiply(_tmpQ2);
+  }
+  window._boneNames = () => Object.keys(realBones);
 
   const hairUniforms = {
     uHairTime: { value: 0 },
@@ -351,19 +336,7 @@
     uNeckPivot: { value: new THREE.Vector3(0, -0.095, -0.020) }
   };
 
-  // Shared GLSL inverse Euler XYZ rotation helper for smooth GPU cervical neck skinning (keeps shoulders & shirt 100% grounded!)
-  const GLSL_NECK_SKIN_HELPER = `
-    uniform vec3 uNeckRot;
-    uniform vec3 uNeckPivot;
-    mat3 rotX(float a){ float c=cos(a),s=sin(a); return mat3(1.,0.,0., 0.,c,-s, 0.,s,c); }
-    mat3 rotY(float a){ float c=cos(a),s=sin(a); return mat3(c,0.,s, 0.,1.,0., -s,0.,c); }
-    mat3 rotZ(float a){ float c=cos(a),s=sin(a); return mat3(c,-s,0., s,c,0., 0.,0.,1.); }
-    mat3 invNeckMat(float w){
-      // Inverse of XYZ Euler (head rotation) scaled by shoulderPin weight w in [0, 1]
-      return rotZ(-uNeckRot.z * w) * rotY(-uNeckRot.y * w) * rotX(-uNeckRot.x * w);
-    }
-  `;
-
+  // Real glTF 2.0 Linear Blend Skinning handles ALL neck/shoulder/shirt deformation natively (zero vertex-shader inverse hacks!).
   function patchSkinSSS(mat) {
     mat.envMapIntensity = 0.28;
     mat.onBeforeCompile = (shader) => {
@@ -376,42 +349,26 @@
       shader.uniforms.uSmileW = skinUniforms.uSmileW;
       shader.uniforms.uBrowUpW = skinUniforms.uBrowUpW;
       shader.uniforms.uNeckRot = skinUniforms.uNeckRot;
-      shader.uniforms.uNeckPivot = skinUniforms.uNeckPivot;
 
       shader.vertexShader =
         `uniform float uCurse;
          uniform float uJawStretch;
          uniform float uHorrorTime;
+         uniform vec3 uNeckRot;
          varying vec3 vHorPos;\n` +
-        GLSL_NECK_SKIN_HELPER +
         shader.vertexShader.replace(
-          "#include <beginnormal_vertex>",
-          `#include <beginnormal_vertex>
-           float shPinN = 1.0 - smoothstep(-0.172, -0.068, position.y);
-           if (shPinN > 0.001) {
-             objectNormal = invNeckMat(shPinN) * objectNormal;
-           }`
-        ).replace(
           "#include <begin_vertex>",
           `#include <begin_vertex>
            vHorPos = position;
-           // Smooth C7->C1 cervical neck skinning: keeps shoulders/clavicles grounded while head & upper neck turn naturally!
-           float shPin = 1.0 - smoothstep(-0.172, -0.068, position.y);
-           if (shPin > 0.001) {
-             mat3 mInv = invNeckMat(shPin);
-             transformed = uNeckPivot + mInv * (transformed - uNeckPivot);
-           }
-           // Opposite-side Sternocleidomastoid (SCM) muscle tension pop + throat volume preservation!
+           // Opposite-side Sternocleidomastoid (SCM) muscle tension pop + throat volume preservation on real skinned neck!
            if (position.y < -0.052 && position.y > -0.175 && position.z > -0.035) {
              float tScm = clamp((-0.058 - position.y) / 0.105, 0.0, 1.0);
              float scmCenterX = mix(0.048, 0.011, tScm);
              float scmBandL = exp(-pow((position.x - scmCenterX) / 0.014, 2.0)) * sin(tScm * 3.14159);
              float scmBandR = exp(-pow((position.x + scmCenterX) / 0.014, 2.0)) * sin(tScm * 3.14159);
-             // Turning left (uNeckRot.y > 0) pops right SCM; turning right pops left SCM!
              float popR = max(0.0, uNeckRot.y) * 0.0042 * scmBandR;
              float popL = max(0.0, -uNeckRot.y) * 0.0042 * scmBandL;
-             // Throat volume preservation when pitching chin down
-             float throatPres = max(0.0, uNeckRot.x) * 0.0030 * exp(-pow(position.x / 0.024, 2.0)) * sin(tScm * 3.14159);
+             float throatPres = max(0.0, uNeckRot.x) * 0.0028 * exp(-pow(position.x / 0.024, 2.0)) * sin(tScm * 3.14159);
              transformed += normal * (popL + popR + throatPres);
            }
            // 3D BODY HORROR VERTEX DEFORMATION (0 when human/normal, extreme when cursed!)
@@ -509,51 +466,25 @@
   };
 
   function patchClothPhysics(mat) {
+    // Hero01_RibbedTop is natively skinned to spine_chest + clavicle_L/R via real glTF bones -> 100% locked to shoulders!
     mat.roughness = 0.88;
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uHairTime = hairUniforms.uHairTime;
       shader.uniforms.uHairLag = hairUniforms.uHairLag;
-      shader.uniforms.uClavL = clothUniforms.uClavL;
-      shader.uniforms.uClavR = clothUniforms.uClavR;
-      shader.uniforms.uShFwdL = clothUniforms.uShFwdL;
-      shader.uniforms.uShFwdR = clothUniforms.uShFwdR;
-      shader.uniforms.uNeckRot = skinUniforms.uNeckRot;
-      shader.uniforms.uNeckPivot = skinUniforms.uNeckPivot;
       shader.vertexShader =
         `uniform float uHairTime;
-         uniform vec2 uHairLag;
-         uniform float uClavL;
-         uniform float uClavR;
-         uniform float uShFwdL;
-         uniform float uShFwdR;\n` +
-        GLSL_NECK_SKIN_HELPER +
+         uniform vec2 uHairLag;\n` +
         shader.vertexShader.replace(
-          "#include <beginnormal_vertex>",
-          `#include <beginnormal_vertex>
-           float shPinCN = 1.0 - smoothstep(-0.172, -0.068, position.y);
-           if (shPinCN > 0.001) {
-             objectNormal = invNeckMat(shPinCN) * objectNormal;
-           }`
-        ).replace(
-          "#include <begin_vertex>",
-          `#include <begin_vertex>
-           // Keep V-neck top 100% locked to the grounded shoulders/clavicles via identical inverse neck skinning!
-           float shPinC = 1.0 - smoothstep(-0.172, -0.068, position.y);
-           if (shPinC > 0.001) {
-             transformed = uNeckPivot + invNeckMat(shPinC) * (transformed - uNeckPivot);
-           }
-           // Articulated Left/Right Clavicle & Shoulder bones + secondary cloth inertia!
-           float wL = smoothstep(0.015, 0.145, position.x);
-           float wR = smoothstep(-0.015, -0.145, position.x);
-           transformed.y += wL * uClavL + wR * uClavR;
-           transformed.z += wL * uShFwdL + wR * uShFwdR;
-           float clothFlex = smoothstep(-0.135, -0.295, position.y);
-           float ripple = sin(uHairTime * 3.4 + position.x * 28.0 + position.y * 22.0) * 0.0014;
-           transformed.x += (uHairLag.x * 0.34 + ripple) * clothFlex;
-           transformed.z += (uHairLag.y * 0.28 + ripple * 1.4) * clothFlex;`
+          "#include <skinning_vertex>",
+          `#include <skinning_vertex>
+           // Subtle lower-hem breathing fabric ripple AFTER real skeletal skinning (collar stays 100% locked!)
+           float clothFlex = smoothstep(-0.22, -0.38, position.y);
+           float ripple = sin(uHairTime * 2.8 + position.x * 22.0 + position.y * 18.0) * 0.0012;
+           transformed.x += (uHairLag.x * 0.22 + ripple) * clothFlex;
+           transformed.z += (uHairLag.y * 0.18 + ripple) * clothFlex;`
         );
     };
-    mat.customProgramCacheKey = () => "mandy_cloth_bones_v2";
+    mat.customProgramCacheKey = () => "mandy_cloth_skinned_v3";
     mat.needsUpdate = true;
   }
 
@@ -688,13 +619,23 @@
     return cm;
   }
 
-  function patchHairShader(mat, isCrown) {
+  function patchHairShader(mat, isCrown, isHaloPass = false) {
     const cloned = mat.clone();
     cloned.side = THREE.DoubleSide;
-    cloned.alphaTest = isCrown ? 0.14 : 0.18;
-    cloned.alphaToCoverage = true; // WebGL2 MSAA alpha-to-coverage for silky strand tips!
-    cloned.transparent = false;
-    cloned.depthWrite = true;
+    if (isHaloPass) {
+      // Pass 2: Soft alpha-blended wispy hair tips & flyaways rendered over Pass 1's accurate depth buffer!
+      cloned.transparent = true;
+      cloned.opacity = 0.96;
+      cloned.alphaTest = 0.015;
+      cloned.depthWrite = false;
+      cloned.depthTest = true;
+    } else {
+      // Pass 1: Solid inner strand core writes exact per-pixel depth so front strands ALWAYS occlude back strands!
+      cloned.transparent = false;
+      cloned.alphaTest = 0.62;
+      cloned.alphaToCoverage = true;
+      cloned.depthWrite = true;
+    }
     cloned.roughness = 0.56;
     cloned.envMapIntensity = 0.30;
     cloned.onBeforeCompile = (shader) => {
@@ -712,18 +653,16 @@
          uniform float uHairFlow;
          varying float vHairY;\n` +
         shader.vertexShader.replace(
-          "#include <begin_vertex>",
-          `#include <begin_vertex>
+          "#include <skinning_vertex>",
+          `#include <skinning_vertex>
            vHairY = position.y;
-           // Sleek crown stays pinned tightly to scalp; free ponytail (z < -0.065) & wavy face-framing tips (y < 0.06) flow!
-           float flowMask = ${isCrown
-             ? "smoothstep(-0.062, -0.140, position.z) * smoothstep(0.075, -0.095, position.y)"
-             : "pow(smoothstep(0.085, -0.075, position.y), 1.45)"};
-           float wave = sin(uHairTime * 2.2 + position.x * 24.0 + position.y * 14.0) * 0.0036;
-           float flutter = cos(uHairTime * 3.8 + position.x * 38.0) * 0.0014;
-           transformed.x += (uHairLag.x * 0.85 + uHeadRoll * 0.024 + wave + flutter) * flowMask * uHairFlow;
-           transformed.z += (uHairLag.y * 0.72 + abs(wave) * 0.40) * flowMask * uHairFlow;
-           transformed.y -= abs(uHairLag.x) * 0.14 * flowMask * uHairFlow;`
+           // Real bone-driven secondary hair inertia AFTER skeletal skinning: roots stay 100% locked to skull, lower wavy lengths sway naturally!
+           float flowMask = pow(smoothstep(0.055, -0.145, position.y), 1.35);
+           float wave = sin(uHairTime * 2.1 + position.x * 22.0 + position.y * 14.0) * 0.0042;
+           float flutter = cos(uHairTime * 3.6 + position.x * 34.0) * 0.0016;
+           transformed.x += (uHairLag.x * 1.15 + uHeadRoll * 0.022 + wave + flutter) * flowMask * uHairFlow;
+           transformed.z += (uHairLag.y * 0.90 + abs(wave) * 0.45) * flowMask * uHairFlow;
+           transformed.y -= abs(uHairLag.x) * 0.16 * flowMask * uHairFlow;`
         );
 
       shader.fragmentShader =
@@ -752,7 +691,7 @@
            reflectedLight.directSpecular += (vec3(0.96, 0.92, 0.84) * specR + vec3(0.84, 0.68, 0.42) * (specTRT + rimTT)) * uKeyCol;`
         );
     };
-    cloned.customProgramCacheKey = () => isCrown ? "mandy_marschner_crown_v5" : "mandy_marschner_flow_v5";
+    cloned.customProgramCacheKey = () => (isCrown ? "mandy_marschner_crown_v6" : "mandy_marschner_flow_v6") + (isHaloPass ? "_halo" : "_core");
     cloned.needsUpdate = true;
     return cloned;
   }
@@ -947,7 +886,7 @@
 
   // Load nikki_live.glb (cache-busted so browsers & OBS never serve stale model)
   const loader = new window.GLTFLoader();
-  loader.load("assets/nikki_live.glb?v=20261228_v12", (gltf) => {
+  loader.load("assets/nikki_live.glb?v=20261228_v13", (gltf) => {
     const model = gltf.scene;
     morphMeshes = [];
     let faceBoundsObj = null;
@@ -1021,68 +960,61 @@
       }
     });
 
-    // Compute exact framing offset from face mesh
+    // Add real skinned glTF scene directly to nikkiRoot (centered cleanly at eye/face height!)
     const box = new THREE.Box3().setFromObject(faceBoundsObj || model);
     const ctr = new THREE.Vector3();
     box.getCenter(ctr);
-    const offset = new THREE.Vector3(-ctr.x, -ctr.y + 0.006, -ctr.z);
+    model.position.set(-ctr.x, -ctr.y + 0.006, -ctr.z);
+    nikkiRoot.add(model);
+    nikkiRoot.updateMatrixWorld(true);
 
-    // Pair Hero01_RibbedTop directly inside headInner alongside Hero01_ICT_Head so the V-neck collar
-    // and clavicles/shoulders stay 100% locked together at every head tilt, turn, walk-by, and startle!
-    const topNodes = [...model.children];
-    const headInner = new THREE.Group();
-    headInner.position.set(offset.x, offset.y - ATLAS_WORLD_Y, offset.z - NECK_PIVOT_Z);
-    skinUniforms.uNeckPivot.value.set(-headInner.position.x, -headInner.position.y, -headInner.position.z);
-    for (const child of topNodes) {
-      headInner.add(child);
-    }
-    nikkiHeadPivot.add(headInner);
-
-    if (eyeL) {
-      eyeLBasePos = eyeL.position.clone();
-      // Seal ICT-FaceKit's 0.24mm open inner pupil pole with a velvety pitch-black core behind the concave iris
-      const pupilCoreL = new THREE.Mesh(
-        new THREE.SphereGeometry(0.0082, 16, 12),
-        new THREE.MeshBasicMaterial({ color: 0x010102 })
-      );
-      eyeL.add(pupilCoreL);
-    }
-    if (eyeR) {
-      eyeRBasePos = eyeR.position.clone();
-      const pupilCoreR = new THREE.Mesh(
-        new THREE.SphereGeometry(0.0082, 16, 12),
-        new THREE.MeshBasicMaterial({ color: 0x010102 })
-      );
-      eyeR.add(pupilCoreR);
-    }
-
-    // Initialize Real 60 FPS Verlet Physics Solvers on Hair & Cloth meshes in WebGL!
-    verletSims.length = 0;
-    nikkiRoot.traverse((obj) => {
-      if (!obj.isMesh || !obj.geometry || !obj.geometry.attributes.position) return;
-      if (obj.name.includes("HairFlow")) {
-        // Wavy blonde face-framing strands: pinned at upper temple roots (y > 0.065), freely swinging & colliding past cheeks!
-        verletSims.push(new VerletMeshSim(obj, {
-          damping: 0.92, gravity: -2.4, stiffness: 0.14, iters: 3, collideHead: true, windScale: 0.45,
-          pinFn: (x, y, z) => y > 0.065 ? 1.0 : Math.max(0, Math.min(1, (y - (-0.015)) / 0.080))
-        }));
-      } else if (obj.name.includes("HairCrown")) {
-        // Wavy Mandy shoulder-length hair: crown/temples pinned cleanly (y > 0.055), lower wavy lengths sway smoothly with Verlet inertia (zero eye collision!)
-        verletSims.push(new VerletMeshSim(obj, {
-          damping: 0.92, gravity: -1.6, stiffness: 0.30, iters: 2, collideHead: false, windScale: 0.28,
-          pinFn: (x, y, z) => y > 0.055 ? 1.0 : Math.max(0.24, Math.min(1.0, (y - (-0.11)) / 0.165))
-        }));
-      } else if (obj.name.includes("RibbedTop")) {
-        // Draped V-neck top: collar & shoulders stay cleanly fitted (y > -0.215), lower chest/hem ripples with Verlet inertia!
-        verletSims.push(new VerletMeshSim(obj, {
-          damping: 0.90, gravity: -0.9, stiffness: 0.34, iters: 2, collideHead: false, windScale: 0.12,
-          pinFn: (x, y, z) => y > -0.215 ? 1.0 : Math.max(0.25, Math.min(1, (y - (-0.315)) / 0.100))
-        }));
+    // Capture every real glTF THREE.Bone + its exact rest quaternion & world-rest basis!
+    const hairMeshesForHalo = [];
+    model.traverse((obj) => {
+      if (obj.isSkinnedMesh) obj.frustumCulled = false;
+      if (obj.isSkinnedMesh && obj.name.includes("HairCrown")) {
+        obj.renderOrder = 1;
+        hairMeshesForHalo.push(obj);
+      }
+      if (obj.isBone) {
+        realBones[obj.name] = obj;
+        obj.userData.restQ = obj.quaternion.clone();
+        const wq = new THREE.Quaternion();
+        obj.getWorldQuaternion(wq);
+        obj.userData.worldRestQ = wq;
+        obj.userData.invWorldRestQ = wq.clone().invert();
       }
     });
 
+    // Two-Pass AAA Hair Card Pipeline: attach synchronized soft alpha-blended Pass 2 (Halo) sharing the exact same skeleton!
+    for (const hairCore of hairMeshesForHalo) {
+      const baseMat = Array.isArray(hairCore.material) ? hairCore.material[0] : hairCore.material;
+      const haloMat = patchHairShader(baseMat, true, true);
+      const hairHalo = new THREE.SkinnedMesh(hairCore.geometry, haloMat);
+      hairHalo.name = hairCore.name + "_HaloPass";
+      hairHalo.frustumCulled = false;
+      hairHalo.renderOrder = 2;
+      hairCore.parent.add(hairHalo);
+      hairHalo.bind(hairCore.skeleton, hairCore.bindMatrix);
+    }
+
+    // Attach velvety pitch-black inner pupil seal cores directly to the real eye_L & eye_R bones!
+    for (const bname of ["eye_L", "eye_R"]) {
+      const eb = realBones[bname];
+      if (eb) {
+        const pupilCore = new THREE.Mesh(
+          new THREE.SphereGeometry(0.0082, 16, 12),
+          new THREE.MeshBasicMaterial({ color: 0x010102 })
+        );
+        eb.add(pupilCore);
+      }
+    }
+
+    // Skinned meshes use native GPU skinning + bone-driven shader inertia (zero fighting with bind-pose Verlet!)
+    verletSims.length = 0;
+
     if (window.parent !== window) {
-      window.parent.postMessage({ type: "live3dReady", morphCount: state.morphCount, physicsMeshes: verletSims.length }, "*");
+      window.parent.postMessage({ type: "live3dReady", morphCount: state.morphCount, bones: Object.keys(realBones).length }, "*");
     }
   });
 
@@ -1710,50 +1642,102 @@
     doorGroup.visible = state.acting === "doorway_peer";
 
     if (state.acting === "natural_watch") {
-      // 25+ MULTI-KEYFRAME SKELETAL & FACIAL SEQUENCES (never-repeating shuffled deck, mirrored left/right = 50+ unique beats!)
-      // Implements Stop Staring / Pixar "Eyes Lead the Head" (110ms gaze anticipation) + Blink-on-Head-Turn!
-      if (t - idleBeatStart > idleBeatDur) pickNextIdleBeat(t);
-      const bt = t - idleBeatStart;
-      const bp = bt / Math.max(0.1, idleBeatDur);
-      const kf = evalKeyframeTrack(idleBeat, bp, idleDir);
-      const kfLead = evalKeyframeTrack(idleBeat, Math.min(1, bp + 0.028), idleDir); // Eyes lead head by ~110ms!
+      // --- BRAND-NEW FROM-SCRATCH 3D ATTENTION / GAZE TARGET & PSYCHOLOGICAL STATE ENGINE ---
+      // Real AAA procedural look-at cascade: Eyes snap first (0ms) -> Brows/Lids (80ms) -> Head C1 (140ms) -> Neck C4/C7 (220ms) -> Grounded Torso!
+      if (!window._attn) {
+        const TARGETS = [
+          { id: "lens_lock",       yaw:  0.00, pitch:  0.02, roll:  0.06, lean: 0.02, emo: "observing" },
+          { id: "window_right",    yaw: -0.56, pitch: -0.05, roll: -0.08, lean: 0.00, emo: "suspicious" },
+          { id: "doorway_left",    yaw:  0.58, pitch:  0.02, roll:  0.10, lean: -0.01, emo: "listening" },
+          { id: "chat_scan",       yaw: -0.14, pitch:  0.22, roll: -0.05, lean: 0.01, emo: "jealous_read" },
+          { id: "over_shoulder_r", yaw: -0.68, pitch:  0.04, roll: -0.12, lean: -0.01, emo: "paranoid" },
+          { id: "over_shoulder_l", yaw:  0.66, pitch:  0.04, roll:  0.12, lean: -0.01, emo: "paranoid" },
+          { id: "ceiling_track",   yaw:  0.18, pitch: -0.28, roll:  0.06, lean: 0.00, emo: "uneasy" },
+          { id: "close_inspect",   yaw:  0.02, pitch:  0.05, roll: -0.14, lean: 0.05, emo: "cold_smile" },
+          { id: "desk_glimpse",    yaw:  0.28, pitch:  0.24, roll:  0.08, lean: 0.00, emo: "lip_fidget" },
+          { id: "kubrick_stare",   yaw:  0.00, pitch:  0.18, roll:  0.12, lean: 0.03, emo: "predator" }
+        ];
+        window._attn = { targets: TARGETS, idx: 0, startT: t, dur: 2.8, cur: TARGETS[0], prevYaw: 0 };
+        window._forcePose = (y, p, r) => { window._forcedPose = y === null ? null : { y, p, r }; };
+      }
+      const A = window._attn;
+      if (t - A.startT > A.dur) {
+        let nextIdx = Math.floor(Math.random() * A.targets.length);
+        if (nextIdx === A.idx) nextIdx = (nextIdx + 1) % A.targets.length;
+        A.prevYaw = A.cur.yaw;
+        A.idx = nextIdx;
+        A.cur = A.targets[nextIdx];
+        A.startT = t;
+        A.dur = 2.2 + Math.random() * 2.4;
+        // Physiological Blink-on-Head-Turn whenever attention target shifts > 14 deg!
+        if (Math.abs(A.cur.yaw - A.prevYaw) > 0.24 && (t - lastTurnBlinkAt) > 1.0) {
+          nextBlinkAt = t;
+          blinkDur = 0.19;
+          lastTurnBlinkAt = t;
+        }
+      }
+      const dtGoal = t - A.startT;
+      const g = window._forcedPose
+        ? { id: "forced", yaw: window._forcedPose.y, pitch: window._forcedPose.p, roll: window._forcedPose.r, lean: 0, emo: "observing" }
+        : A.cur;
 
+      // 1) Eyes snap IMMEDIATELY (0ms) to the attention target (with organic scan micro-motion for chat/ceiling)
+      const headLead = window._forcedPose ? 1.0 : smooth01((dtGoal - 0.12) / 0.36); // Head/neck starts turning 120ms AFTER the eyes!
+      const scanX = g.id === "chat_scan" ? Math.sin(t * 4.2) * 0.22 : (g.id === "ceiling_track" ? Math.sin(dtGoal * 1.1) * 0.32 : 0);
+      const scanY = g.id === "close_inspect" ? Math.sin(t * 2.4) * 0.08 : 0;
+      // Eyes look ahead of where head currently is (residual gaze angle = target - current head)
+      const goalYaw = g.yaw + scanX * 0.35;
+      const goalPitch = g.pitch;
+      targetGazeYaw = THREE.MathUtils.clamp((goalYaw - (headCur.yaw + neckCur.yaw) * 0.72) * 0.85 + scanX * 0.5, -0.46, 0.46);
+      targetGazePitch = THREE.MathUtils.clamp(-(goalPitch - (headCur.pitch + neckCur.pitch) * 0.65) * 0.75 + scanY, -0.32, 0.32);
+      if (g.id === "kubrick_stare") targetGazePitch = 0.22; // eyes locked UP through lowered brows!
+
+      // 2) Distributed cervical neck + head follows smoothly after 120ms anticipation
+      const yawNow = A.prevYaw + (goalYaw - A.prevYaw) * headLead;
+      tNeckYaw = yawNow * 0.48;
+      tYaw     = yawNow * 0.52;
+      tNeckPitch = goalPitch * 0.42 * headLead;
+      tPitch     = goalPitch * 0.58 * headLead;
+      tNeckRoll  = g.roll * 0.35 * headLead;
+      tRoll      = g.roll * 0.65 * headLead;
+      tPosZ      = g.lean * headLead;
+      tSpinePitch = g.lean * 0.45 * headLead;
+      tShYaw     = yawNow * 0.08; // torso stays grounded (only 8% subtle weight shift!)
+
+      // 3) Coupled FACS Psychological State Expressions (staggered 80ms after gaze shift)
+      const emoW = smooth01((dtGoal - 0.08) / 0.32);
       setMorphExact("eyeBlink_L", blink * 0.96);
       setMorphExact("eyeBlink_R", blink * 0.94);
-
-      // Drive cervical neck, atlas, spine, clavicles, lean, and ANTICIPATED gaze from dense multi-keyframe track!
-      tNeckYaw = kf[1]; tNeckPitch = kf[2]; tNeckRoll = kf[3];
-      tYaw = kf[4]; tPitch = kf[5]; tRoll = kf[6];
-      tSpinePitch = kf[7]; tShYaw = kf[8];
-      tShY = breath + (kf[9] + kf[10]) * 0.35;
-      tPosZ = kf[11];
-      targetGazeYaw = kfLead[12]; targetGazePitch = kfLead[13];
-      // Trigger natural physiological Blink-on-Head-Turn when initiating a large gaze/neck pivot!
-      if (Math.abs((tYaw + tNeckYaw) - (headCur.yaw + neckCur.yaw)) > 0.22 && (t - lastTurnBlinkAt) > 1.4 && t < nextBlinkAt - 0.15) {
-        nextBlinkAt = t;
-        blinkDur = 0.20;
-        lastTurnBlinkAt = t;
+      if (g.emo === "suspicious" || g.emo === "paranoid") {
+        setMorphExact("browDown_L", 0.54 * emoW); setMorphExact("browDown_R", 0.48 * emoW);
+        setMorphExact("eyeSquint_L", 0.44 * emoW); setMorphExact("eyeSquint_R", 0.40 * emoW);
+        setMorphExact("mouthPress_L", 0.24 * emoW); setMorphExact("mouthPress_R", 0.24 * emoW);
+      } else if (g.emo === "listening") {
+        setMorphExact("eyeWide_L", 0.46 * emoW); setMorphExact("eyeWide_R", 0.42 * emoW);
+        setMorphExact("browInnerUp_L", 0.44 * emoW); setMorphExact("browInnerUp_R", 0.38 * emoW);
+        setMorphExact("jawOpen", 0.14 * emoW);
+      } else if (g.emo === "jealous_read") {
+        setMorphExact("browDown_L", 0.58 * emoW); setMorphExact("browDown_R", 0.52 * emoW);
+        setMorphExact("mouthPress_L", 0.46 * emoW); setMorphExact("mouthPress_R", 0.46 * emoW);
+        setMorphExact("mouthFrown_L", 0.26 * emoW); setMorphExact("mouthFrown_R", 0.22 * emoW);
+      } else if (g.emo === "cold_smile" || g.emo === "predator") {
+        // Hollow non-Duchenne smile (mouth pulls up, ZERO cheekSquint -> cold intense eyes!)
+        setMorphExact("mouthSmile_L", 0.52 * emoW); setMorphExact("mouthSmile_R", 0.32 * emoW);
+        setMorphExact("eyeWide_L", 0.30 * emoW); setMorphExact("eyeWide_R", 0.26 * emoW);
+        setMorphExact("jawOpen", 0.08 * emoW);
+        skinUniforms.uPupilScale.value = Math.max(skinUniforms.uPupilScale.value, 1.0 + 0.22 * emoW);
+      } else if (g.emo === "lip_fidget") {
+        setMorphExact("mouthPress_L", 0.62 * emoW); setMorphExact("mouthPress_R", 0.56 * emoW);
+        setMorphExact("mouthRollLower", 0.48 * emoW);
+        setMorphExact("browInnerUp_L", 0.32 * emoW);
+      } else if (g.emo === "uneasy") {
+        setMorphExact("browInnerUp_L", 0.52 * emoW); setMorphExact("browInnerUp_R", 0.48 * emoW);
+        setMorphExact("eyeWide_L", 0.34 * emoW); setMorphExact("eyeWide_R", 0.30 * emoW);
+        setMorphExact("jawOpen", 0.12 * emoW);
+      } else {
+        setMorphExact("mouthSmile_L", 0.12 * emoW); setMorphExact("mouthSmile_R", 0.10 * emoW);
+        setMorphExact("jawOpen", 0.05);
       }
-
-      // Coupled anatomical FACS Action Units with organic L/R asymmetry
-      setMorphExact("eyeWide_L", kf[14]); setMorphExact("eyeWide_R", kf[14] * 0.96);
-      setMorphExact("eyeSquint_L", kf[15]); setMorphExact("eyeSquint_R", kf[15] * 0.95);
-      setMorphExact("browInnerUp_L", kf[16]); setMorphExact("browInnerUp_R", kf[16] * 0.94);
-      setMorphExact("browDown_L", kf[17]); setMorphExact("browDown_R", kf[17] * 0.94);
-      setMorphExact("mouthSmile_L", kf[18]); setMorphExact("mouthSmile_R", kf[19]);
-      if (kf[18] > 0.45 && kf[15] > 0.25) {
-        setMorphExact("cheekSquint_L", kf[18] * 0.55); setMorphExact("cheekSquint_R", kf[19] * 0.55);
-      }
-      setMorphExact("mouthFrown_L", kf[20]); setMorphExact("mouthFrown_R", kf[20] * 0.92);
-      setMorphExact("jawOpen", kf[21]);
-      setMorphExact("mouthPress_L", kf[22]); setMorphExact("mouthPress_R", kf[22] * 0.94);
-      if (kf[22] > 0.45) setMorphExact("mouthRollLower", kf[22] * 0.65);
-      if (kf[20] > 0.45) { setMorphExact("noseSneer_L", kf[20] * 0.58); setMorphExact("noseSneer_R", kf[20] * 0.52); }
-      // Drive independent L/R clavicle elevations directly from keyframes
-      clavCur.l += (kf[9] - clavCur.l) * Math.min(1, dt * 8);
-      clavCur.r += (kf[10] - clavCur.r) * Math.min(1, dt * 8);
-      // Emotional pupil dilation modulation from keyframe channel
-      skinUniforms.uPupilScale.value = Math.max(skinUniforms.uPupilScale.value, 1.0 + kf[23]);
     } else if (state.acting === "noise_startle") {
       // FULL PIXAR LOUD-NOISE STARTLE SEQUENCE (5.4s clean cycle, alternates bang direction!)
       const cyc = mt % 5.4;
@@ -2207,35 +2191,30 @@
     skinUniforms.uPupilScale.value = 1.0 + hippus + emoDilate;
     const bellsPitch = blink * 0.065; // physiological Bell's phenomenon upward eye roll during blink!
 
-    // Drive physical 3D articulated eyeballs (`Nikki_Eye_L`, `Nikki_Eye_R`) + Bell's roll + horror wall-eye divergence!
-    if (eyeL) eyeL.rotation.set(-(finalGazeP + bellsPitch) - eyeDiverge * 0.35, finalGazeY - 0.022 - eyeDiverge, 0);
-    if (eyeR) eyeR.rotation.set(-(finalGazeP + bellsPitch) + eyeDiverge * 0.25, finalGazeY + 0.022 + eyeDiverge, 0);
+    // Drive REAL glTF 2.0 Eyeball Bones (`eye_L`, `eye_R`) + Bell's upward roll + horror divergence!
+    setBoneCharRot("eye_L", -(finalGazeP + bellsPitch) - eyeDiverge * 0.35, finalGazeY - 0.022 - eyeDiverge, 0);
+    setBoneCharRot("eye_R", -(finalGazeP + bellsPitch) + eyeDiverge * 0.25, finalGazeY + 0.022 + eyeDiverge, 0);
 
-    // Apply smoothed morph weights across ALL morph primitives + bound lashes synchronously!
+    // Apply smoothed morph weights across ALL morph primitives + bound brows & lashes synchronously!
     applySmoothedMorphs(Math.min(1, dt * morphSpeed));
 
-    // Grounded natural posture + true cervical neck-twist skinning (ZERO rigid marionette back-pivot!):
-    // Shoulders & chest stay planted with only subtle natural breathing/weight shifts, while her neck twists cleanly!
-    spineLowerBone.rotation.set(bodyCur.spPitch * 0.14, bodyCur.spYaw * 0.14, bodyCur.shRoll * 0.14);
-    spineUpperBone.position.set(0, 0.11 + bodyCur.shY * 0.65, 0.006);
-    spineUpperBone.rotation.set(bodyCur.spPitch * 0.14, bodyCur.shYaw * 0.16, bodyCur.shRoll * 0.16);
-    neckBaseBone.rotation.set(0, 0, 0);
-    nikkiShoulders.rotation.set(0, 0, 0);
-    neckMidBone.rotation.set(0, 0, 0);
-    // Combine neck + head look-around cleanly on atlasHeadBone (expressive 25-42 deg neck turns while GPU skinning grounds shoulders & V-neck top!)
-    const totalHeadP = headCur.pitch * 1.00 + neckCur.pitch * 0.65 + neckMidCur.pitch * 0.40;
-    const totalHeadY = headCur.yaw * 1.15 + neckCur.yaw * 0.78 + neckMidCur.yaw * 0.45;
-    const totalHeadR = headCur.roll * 0.95 + neckCur.roll * 0.55 + neckMidCur.roll * 0.35;
-    atlasHeadBone.rotation.set(totalHeadP, totalHeadY, totalHeadR);
-    nikkiHeadPivot.rotation.set(0, 0, 0);
-    skinUniforms.uNeckRot.value.set(totalHeadP, totalHeadY, totalHeadR);
-    nikkiRoot.position.set(bodyCur.x, bodyCur.y, bodyCur.z);
+    // --- Drive REAL glTF 2.0 Anatomical Skeleton (`Nikki_Rig`) ---
+    // 1) Grounded torso & clavicles: subtle natural breathing + weight shifts (NEVER swings chest like a marionette!)
+    setBoneCharRot("spine_chest", bodyCur.spPitch * 0.18 + breath * 1.4, bodyCur.spYaw * 0.16, bodyCur.shRoll * 0.16);
+    setBoneCharRot("clavicle_L", clavCur.fL * 0.35, 0, -(breath * 3.8 + clavCur.l * 2.2));
+    setBoneCharRot("clavicle_R", clavCur.fR * 0.35, 0,  (breath * 3.8 + clavCur.r * 2.2));
 
-    // Drive independent Left/Right Clavicle & Shoulder bones on cloth-draped top
-    clothUniforms.uClavL.value = clavCur.l;
-    clothUniforms.uClavR.value = clavCur.r;
-    clothUniforms.uShFwdL.value = clavCur.fL;
-    clothUniforms.uShFwdR.value = clavCur.fR;
+    // 2) True 3-Joint Distributed Posterior Cervical Spine (C7 neck_01 -> C4 neck_02 -> C1 head):
+    // Distributes yaw (32%/34%/34%), pitch (22%/30%/48%), and roll (22%/30%/48%) smoothly while shoulders & V-neck stay 100% locked!
+    const totP = headCur.pitch * 0.95 + neckCur.pitch * 0.55 + neckMidCur.pitch * 0.35;
+    const totY = headCur.yaw   * 1.05 + neckCur.yaw   * 0.72 + neckMidCur.yaw   * 0.45;
+    const totR = headCur.roll  * 0.90 + neckCur.roll  * 0.48 + neckMidCur.roll  * 0.32;
+    setBoneCharRot("neck_01", totP * 0.22, totY * 0.32, totR * 0.22);
+    setBoneCharRot("neck_02", totP * 0.30, totY * 0.34, totR * 0.30);
+    setBoneCharRot("head",    totP * 0.48, totY * 0.34, totR * 0.48);
+
+    skinUniforms.uNeckRot.value.set(totP, totY, totR);
+    nikkiRoot.position.set(bodyCur.x, bodyCur.y, bodyCur.z);
 
     // Damped-spring blonde hair physics reacting to BOTH head rotation AND walking/flinching translation!
     const dyaw = (headCur.yaw - prevHeadYaw) / dt;

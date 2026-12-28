@@ -341,15 +341,15 @@ def generate_pbr_textures(head_obj=None):
     os.makedirs(TEX_DIR, exist_ok=True)
     print("[PBR] Re-grading artist CC0 ponytail + face-framing hair textures + baking Cycles AO & Mandy skin...", flush=True)
 
-    # 1. Artist-painted CC0 wavy center-parted shoulder-length hair (`elvs_short_daisy_hair`) matching Mandy GTA VI!
+    # 1. Layered CC0 wavy open-face blonde hair (`elvs_keylth_hair` — zero eye-covering bangs, natural Mandy waves!)
     regrade_artist_hair_to_mandy_blonde(
-        os.path.join(CC0_HAIR_DIR, "elvs_short_daisy_hair", "daisyhair1.png"),
+        os.path.join(CC0_HAIR_DIR, "elvs_keylth_hair", "keylthtex1.png"),
         os.path.join(TEX_DIR, "mandy_ponytail_rgba.png"),
         None,
         target_size=1024,
         darken_roots=False,
     )
-    hair_nrm = downsample_avg(load_exr_np(os.path.join(CC0_HAIR_DIR, "elvs_short_daisy_hair", "daisyhair1_normals.png"))[:, :, :3], 1024)
+    hair_nrm = downsample_avg(load_exr_np(os.path.join(CC0_HAIR_DIR, "elvs_keylth_hair", "keylthnormals.png"))[:, :, :3], 1024)
     save_np_image(hair_nrm, os.path.join(TEX_DIR, "mandy_ponytail_normal.jpg"), fmt="JPEG", quality=90)
     # Rich dark charcoal-black cotton fabric with real artist-baked fold AO & weave normal map (NOT flat light grey!)
     top_ao = downsample_avg(load_exr_np(os.path.join(CC0_CLOTHES_DIR, "female_sportsuit01", "female_sportsuit01_ao.png"))[:, :, :3], 1024)
@@ -631,30 +631,22 @@ def build_mandy_ponytail_and_face_framing(head_obj):
         nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
         return mat
 
-    # 2. Real Artist-Sculpted CC0 Wavy Center-Parted Shoulder-Length Hair (`elvs_short_daisyh1.obj` — exact Mandy GTA VI silhouette!)
+    # 2. Layered CC0 Open-Face Wavy Hair (`elvs_keylth_hair_m1.obj` — open face framing, natural layered waves!)
     mat_pony = make_hair_mat(
         "Nikki_HairCrownMat",
         os.path.join(TEX_DIR, "mandy_ponytail_rgba.png"),
         os.path.join(TEX_DIR, "mandy_ponytail_normal.jpg"),
     )
     crown_obj = load_makehuman_obj_mesh(
-        os.path.join(CC0_HAIR_DIR, "elvs_short_daisy_hair", "elvs_short_daisyh1.obj"),
+        os.path.join(CC0_HAIR_DIR, "elvs_keylth_hair", "elvs_keylth_hair_m1.obj"),
         "Nikki_HairCrown",
         head_obj,
         island_filter=None,
-        sx=0.102, sy=0.104, sz=0.107, ty=0.022, tz=0.152,
+        sx=0.105, sy=0.105, sz=0.105, ty=0.012, tz=-0.018,
         min_clear=0.0,
     )
-    # Taper wide lateral blowout side-curtain puff smoothly inward while keeping 100% full scalp coverage on top!
-    cme = crown_obj.data
-    for v in cme.vertices:
-        ax = abs(v.co.x)
-        if ax > 0.066:
-            new_ax = 0.066 + (ax - 0.066) * 0.50
-            v.co.x = math.copysign(new_ax, v.co.x)
-    cme.update()
     crown_obj.data.materials.append(mat_pony)
-    print("[HairGroom] Fitted slimmed CC0 Mandy wavy hair (sleek crown & tapered sides, zero puff).", flush=True)
+    print(f"[HairGroom] Fitted CC0 layered open-face wavy hair (elvs_keylth_hair_m1.obj, {len(crown_obj.data.vertices)} verts).", flush=True)
 
 
 def build_brows_and_lashes_mesh(src_curves_name, out_name, width_scale=0.55, stride=2, base_col=(0.058, 0.040, 0.030, 1.0), alpha=0.72):
@@ -1044,6 +1036,140 @@ def rebuild_gltf_materials(head_obj, eye_objs=()):
             top.data.materials.append(m_top)
 
 
+def build_real_armature_and_skin(head_obj, eye_l, eye_r):
+    """Build a real anatomical glTF 2.0 Blender Armature (Nikki_Rig) with posterior C7->C4->C1 neck bones,
+    grounded spine_chest + clavicle_L/R, and eye_L/R bones, and skin EVERY mesh to it with clean normalized weights."""
+    arm_data = bpy.data.armatures.new("Nikki_RigData")
+    arm_obj = bpy.data.objects.new("Nikki_Rig", arm_data)
+    bpy.context.scene.collection.objects.link(arm_obj)
+    bpy.context.view_layer.objects.active = arm_obj
+    bpy.ops.object.mode_set(mode="EDIT")
+    eb = arm_data.edit_bones
+
+    def add_bone(name, head_pt, tail_pt, parent_name=None, connected=False):
+        b = eb.new(name)
+        b.head = Vector(head_pt)
+        b.tail = Vector(tail_pt)
+        b.use_deform = True
+        if parent_name:
+            b.parent = eb[parent_name]
+            b.use_connect = connected
+        return b
+
+    # Exact measured posterior cervical & thoracic landmarks on Hero01_ICT_Head (Blender +Y = back, -Y = front, +Z = up)
+    add_bone("spine_chest", (0.0, 0.022, -0.260), (0.0, 0.028, -0.145), None, False)
+    add_bone("clavicle_L",  ( 0.014, 0.005, -0.155), ( 0.112, 0.020, -0.150), "spine_chest", False)
+    add_bone("clavicle_R",  (-0.014, 0.005, -0.155), (-0.112, 0.020, -0.150), "spine_chest", False)
+    add_bone("neck_01",     (0.0, 0.028, -0.145), (0.0, 0.024, -0.098), "spine_chest", True)
+    add_bone("neck_02",     (0.0, 0.024, -0.098), (0.0, 0.018, -0.048), "neck_01", True)
+    add_bone("head",        (0.0, 0.018, -0.048), (0.0, 0.018,  0.085), "neck_02", True)
+
+    el_pos = tuple(eye_l.location[:]) if eye_l else ( 0.0320, -0.0851, 0.0358)
+    er_pos = tuple(eye_r.location[:]) if eye_r else (-0.0320, -0.0851, 0.0358)
+    add_bone("eye_L", el_pos, (el_pos[0], el_pos[1] - 0.020, el_pos[2]), "head", False)
+    add_bone("eye_R", er_pos, (er_pos[0], er_pos[1] - 0.020, er_pos[2]), "head", False)
+
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+    def attach_armature(obj):
+        obj.parent = arm_obj
+        mod = obj.modifiers.new(name="Armature", type="ARMATURE")
+        mod.object = arm_obj
+        for bname in ("spine_chest", "clavicle_L", "clavicle_R", "neck_01", "neck_02", "head", "eye_L", "eye_R"):
+            if bname not in obj.vertex_groups:
+                obj.vertex_groups.new(name=bname)
+
+    def smooth01(x):
+        c = max(0.0, min(1.0, x))
+        return c * c * (3.0 - 2.0 * c)
+
+    # 1) Hero01_ICT_Head: exact anatomical C7->C4->C1 neck gradient + clavicle shoulders + 100% rigid skull/jaw!
+    attach_armature(head_obj)
+    vg = head_obj.vertex_groups
+    for v in head_obj.data.vertices:
+        x, y, z = v.co.x, v.co.y, v.co.z
+        # Jaw/chin overhang (y < -0.032 and z >= -0.088) stays 100% on head so chin never shears into throat!
+        jaw_t = smooth01((-0.020 - y) / 0.035) * smooth01((z - (-0.095)) / 0.028)
+        z_eff = z + jaw_t * 0.065
+
+        # Vertical cervical distribution: spine_chest (< -0.145) -> neck_01 (-0.122) -> neck_02 (-0.078) -> head (>= -0.045)
+        w_head = smooth01((z_eff - (-0.082)) / 0.042)
+        w_n2   = (1.0 - w_head) * smooth01((z_eff - (-0.128)) / 0.046)
+        w_n1   = (1.0 - w_head - w_n2) * smooth01((z_eff - (-0.162)) / 0.038)
+        w_sp   = max(0.0, 1.0 - w_head - w_n2 - w_n1)
+
+        # Lateral clavicle/shoulder zone below z < -0.125 blends smoothly from spine_chest -> clavicle_L/R
+        w_clL = 0.0
+        w_clR = 0.0
+        if z < -0.120:
+            sh_mask = smooth01((-0.120 - z) / 0.038) * smooth01((abs(x) - 0.042) / 0.052)
+            # Zero out neck weights on outer shoulders so turning head NEVER drags shoulders!
+            w_n1 *= (1.0 - sh_mask)
+            w_n2 *= (1.0 - sh_mask)
+            w_head *= (1.0 - sh_mask)
+            rem = max(0.0, 1.0 - (w_head + w_n2 + w_n1))
+            clav_share = rem * sh_mask * 0.72
+            w_sp = rem - clav_share
+            if x >= 0.0:
+                w_clL = clav_share
+            else:
+                w_clR = clav_share
+
+        tot = w_sp + w_clL + w_clR + w_n1 + w_n2 + w_head
+        if tot < 1e-6:
+            w_head, tot = 1.0, 1.0
+        for bname, w in (("spine_chest", w_sp), ("clavicle_L", w_clL), ("clavicle_R", w_clR),
+                         ("neck_01", w_n1), ("neck_02", w_n2), ("head", w_head)):
+            if w > 1e-4:
+                vg[bname].add([v.index], w / tot, "REPLACE")
+
+    # 2) Hero01_RibbedTop (V-neck shirt): STRICTLY spine_chest + clavicle_L/R (ZERO neck/head weight -> 100% locked to shoulders!)
+    top_obj = bpy.data.objects.get("Hero01_RibbedTop")
+    if top_obj:
+        attach_armature(top_obj)
+        tvg = top_obj.vertex_groups
+        for v in top_obj.data.vertices:
+            x, y, z = v.co.x, v.co.y, v.co.z
+            clav_lat = smooth01((abs(x) - 0.042) / 0.068) * smooth01((z - (-0.250)) / 0.090)
+            w_cl = clav_lat * 0.72
+            w_sp = 1.0 - w_cl
+            tvg["spine_chest"].add([v.index], w_sp, "REPLACE")
+            if w_cl > 1e-4:
+                tvg["clavicle_L" if x >= 0.0 else "clavicle_R"].add([v.index], w_cl, "REPLACE")
+
+    # 3) Rigid skull attachments: Nikki_ScalpCap, Nikki_Brows, Nikki_Lashes -> 100% head
+    for nm in ("Nikki_ScalpCap", "Nikki_Brows", "Nikki_Lashes"):
+        o = bpy.data.objects.get(nm)
+        if o:
+            attach_armature(o)
+            o.vertex_groups["head"].add([v.index for v in o.data.vertices], 1.0, "REPLACE")
+
+    # 4) Nikki_HairCrown: 100% head on crown/mid-lengths, subtle 18% spine_chest drape on bottom shoulder tips!
+    hair_obj = bpy.data.objects.get("Nikki_HairCrown")
+    if hair_obj:
+        attach_armature(hair_obj)
+        hvg = hair_obj.vertex_groups
+        for v in hair_obj.data.vertices:
+            tip_drape = smooth01((-0.095 - v.co.z) / 0.085) * 0.18
+            hvg["head"].add([v.index], 1.0 - tip_drape, "REPLACE")
+            if tip_drape > 1e-4:
+                hvg["spine_chest"].add([v.index], tip_drape, "REPLACE")
+
+    # 5) Articulated Eyeballs: bake location back to origin so bind matrix == identity, 100% bound to eye_L / eye_R!
+    for eye_obj, bname in ((eye_l, "eye_L"), (eye_r, "eye_R")):
+        if eye_obj:
+            loc = eye_obj.location.copy()
+            for v in eye_obj.data.vertices:
+                v.co += loc
+            eye_obj.location = Vector((0.0, 0.0, 0.0))
+            eye_obj.data.update()
+            attach_armature(eye_obj)
+            eye_obj.vertex_groups[bname].add([v.index for v in eye_obj.data.vertices], 1.0, "REPLACE")
+
+    print("[Armature] Built real glTF 2.0 Nikki_Rig (8 anatomical bones) and skinned all meshes cleanly.", flush=True)
+    return arm_obj
+
+
 def main():
     t0 = time.time()
     bpy.ops.wm.open_mainfile(filepath=HERO01_BLEND)
@@ -1074,12 +1200,15 @@ def main():
 
     eye_l, eye_r = separate_articulated_eyes(head_obj)
     rebuild_gltf_materials(head_obj, eye_objs=(eye_l, eye_r))
+    build_real_armature_and_skin(head_obj, eye_l, eye_r)
 
     os.makedirs(os.path.dirname(OUT_GLB), exist_ok=True)
     os.makedirs(os.path.dirname(DOCS_GLB), exist_ok=True)
     bpy.ops.export_scene.gltf(
         filepath=OUT_GLB,
         export_format="GLB",
+        export_skins=True,
+        export_def_bones=True,
         export_morph=True,
         export_morph_normal=False,
         export_texcoords=True,
