@@ -1192,7 +1192,10 @@ def main():
     brows_obj = build_brows_and_lashes_mesh("Hero01_Brows", "Nikki_Brows", width_scale=0.42, stride=2, base_col=(0.115, 0.084, 0.056, 1.0), alpha=0.84)
     bind_lashes_to_head_morphs(brows_obj, head_obj)
 
-    # Build Mandy's sleek blonde ponytail directly from Hero01_Hair curves + wavy face-framing strands BEFORE deleting Hero01_Hair!
+    # Use real artist-sculpted CC0 layered hair (elvs_keylth_hair_m1.obj — NEVER procedural bmesh hair!) + Key Lento balayage!
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from mandy_studio_lib import build_production_animation_library
     build_mandy_ponytail_and_face_framing(head_obj)
 
     # Remove studio objects & old Curves grooms (not supported in glTF morph export)
@@ -1209,7 +1212,8 @@ def main():
 
     eye_l, eye_r = separate_articulated_eyes(head_obj)
     rebuild_gltf_materials(head_obj, eye_objs=(eye_l, eye_r))
-    build_real_armature_and_skin(head_obj, eye_l, eye_r)
+    arm_obj = build_real_armature_and_skin(head_obj, eye_l, eye_r)
+    build_production_animation_library(arm_obj, head_obj, brows_obj, lashes_obj)
 
     os.makedirs(os.path.dirname(OUT_GLB), exist_ok=True)
     os.makedirs(os.path.dirname(DOCS_GLB), exist_ok=True)
@@ -1218,6 +1222,9 @@ def main():
         export_format="GLB",
         export_skins=True,
         export_def_bones=True,
+        export_animations=True,
+        export_animation_mode="NLA_TRACKS",
+        export_nla_strips=True,
         export_morph=True,
         export_morph_normal=False,
         export_texcoords=True,

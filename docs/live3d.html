@@ -890,8 +890,53 @@
   window._verletStats = () => verletSims.map(s => ({ name: s.mesh.name, verts: s.count, free: s.freeCount, edges: s.edges.length / 3 }));
 
   // Load nikki_live.glb (cache-busted so browsers & OBS never serve stale model)
+  let animMixer = null;
+  const clipActions = Object.create(null);
+  let activeClipName = null;
+  let clipSwitchAt = 0;
+  let clipDeck = [];
+  const NATURAL_CLIPS = [
+    "01_Mandy_Idle_KeyLento",
+    "02_Mandy_Hallway_Lure",
+    "03_Mandy_LookAround_Room",
+    "04_Mandy_Chat_Jealous_Glare",
+    "05_Mandy_Coy_Tilt_Study",
+    "06_Nikki_Porch_Tilt_Smile",
+    "07_Nikki_3AM_Corner_Stare"
+  ];
+  const MODE_TO_CLIP = {
+    body_horror_scream: "09_Nikki_Hunched_Unhinged_Shriek",
+    cry_to_smile:       "06_Nikki_Porch_Tilt_Smile",
+    two_faced_pivot:    "06_Nikki_Porch_Tilt_Smile",
+    doorway_peer:       "08_Nikki_Doorway_Freeze_Lunge",
+    noise_startle:      "10_Mandy_Startle_Flinch",
+    reading_chat:       "04_Mandy_Chat_Jealous_Glare",
+    obsession_uncanny:  "07_Nikki_3AM_Corner_Stare",
+    phone_thrash:       "09_Nikki_Hunched_Unhinged_Shriek",
+    walk_by:            "03_Mandy_LookAround_Room"
+  };
+
+  function crossfadeToClip(name, fadeSec = 0.55) {
+    if (!animMixer || !clipActions[name] || activeClipName === name) return;
+    const nextAct = clipActions[name];
+    nextAct.reset().setEffectiveTimeScale(1.0).setEffectiveWeight(1.0).play();
+    if (activeClipName && clipActions[activeClipName]) {
+      clipActions[activeClipName].crossFadeTo(nextAct, fadeSec, false);
+    }
+    activeClipName = name;
+  }
+  window._clips = () => Object.keys(clipActions);
+  window._playClip = (name, seekSec = null) => {
+    crossfadeToClip(name, 0.05);
+    if (seekSec !== null && animMixer && clipActions[name]) {
+      clipActions[name].time = seekSec;
+      animMixer.update(0.001);
+    }
+    window._lockedClip = name;
+  };
+
   const loader = new window.GLTFLoader();
-  loader.load("assets/nikki_live.glb?v=20261228_v15", (gltf) => {
+  loader.load("assets/nikki_live.glb?v=20261228_v16", (gltf) => {
     const model = gltf.scene;
     morphMeshes = [];
     let faceBoundsObj = null;
@@ -1015,11 +1060,23 @@
       }
     }
 
+    // Initialize Native THREE.AnimationMixer with all 10 Blender-authored glTF 2.0 Action Clips!
+    if (gltf.animations && gltf.animations.length > 0) {
+      animMixer = new THREE.AnimationMixer(model);
+      for (const clip of gltf.animations) {
+        const act = animMixer.clipAction(clip);
+        act.setLoop(THREE.LoopRepeat, Infinity);
+        clipActions[clip.name] = act;
+      }
+      const firstClip = clipActions["01_Mandy_Idle_KeyLento"] ? "01_Mandy_Idle_KeyLento" : gltf.animations[0].name;
+      crossfadeToClip(firstClip, 0.01);
+    }
+
     // Skinned meshes use native GPU skinning + bone-driven shader inertia (zero fighting with bind-pose Verlet!)
     verletSims.length = 0;
 
     if (window.parent !== window) {
-      window.parent.postMessage({ type: "live3dReady", morphCount: state.morphCount, bones: Object.keys(realBones).length }, "*");
+      window.parent.postMessage({ type: "live3dReady", morphCount: state.morphCount, bones: Object.keys(realBones).length, clips: Object.keys(clipActions).length }, "*");
     }
   });
 
@@ -2196,46 +2253,72 @@
     skinUniforms.uPupilScale.value = 1.0 + hippus + emoDilate;
     const bellsPitch = blink * 0.065; // physiological Bell's phenomenon upward eye roll during blink!
 
-    // Drive REAL glTF 2.0 Eyeball Bones (`eye_L`, `eye_R`) + Bell's upward roll + horror divergence!
-    setBoneCharRot("eye_L", -(finalGazeP + bellsPitch) - eyeDiverge * 0.35, finalGazeY - 0.022 - eyeDiverge, 0);
-    setBoneCharRot("eye_R", -(finalGazeP + bellsPitch) + eyeDiverge * 0.25, finalGazeY + 0.022 + eyeDiverge, 0);
+    // --- Native THREE.AnimationMixer Playback (100% Blender-Authored Bones + 55 FACS Morphs!) ---
+    if (animMixer && Object.keys(clipActions).length > 0) {
+      if (!window._lockedClip) {
+        const mapped = MODE_TO_CLIP[state.acting];
+        if (mapped && clipActions[mapped]) {
+          crossfadeToClip(mapped, 0.45);
+        } else {
+          // natural_watch: seamlessly crossfade through shuffled Blender-authored Mandy & Obsession clips!
+          if (t > clipSwitchAt) {
+            if (clipDeck.length === 0) {
+              clipDeck = NATURAL_CLIPS.filter(c => clipActions[c]);
+              for (let i = clipDeck.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [clipDeck[i], clipDeck[j]] = [clipDeck[j], clipDeck[i]];
+              }
+            }
+            const nextName = clipDeck.pop();
+            if (nextName) {
+              crossfadeToClip(nextName, 0.65);
+              clipSwitchAt = t + (clipActions[nextName].getClip().duration || 4.8);
+            }
+          }
+        }
+      }
+      animMixer.update(dt);
 
-    // Apply smoothed morph weights across ALL morph primitives + bound brows & lashes synchronously!
-    applySmoothedMorphs(Math.min(1, dt * morphSpeed));
+      // Sync uBlinkShadow & uNeckRot directly from the live Blender-animated morphs & bones!
+      let liveBlink = 0;
+      if (morphMeshes.length > 0 && morphDict["eyeBlink_L"] !== undefined) {
+        liveBlink = morphMeshes[0].morphTargetInfluences[morphDict["eyeBlink_L"]] || 0;
+      }
+      skinUniforms.uBlinkShadow.value = liveBlink;
+      const hippus = Math.sin(t * 1.45) * 0.032 + Math.sin(t * 3.1) * 0.014;
+      skinUniforms.uPupilScale.value = 1.0 + hippus + (state.uncanny || 0) * 0.24;
 
-    // --- Drive REAL glTF 2.0 Anatomical Skeleton (`Nikki_Rig`) ---
-    // 1) Grounded torso & clavicles: subtle natural breathing + weight shifts (NEVER swings chest like a marionette!)
-    setBoneCharRot("spine_chest", bodyCur.spPitch * 0.18 + breath * 1.4, bodyCur.spYaw * 0.16, bodyCur.shRoll * 0.16);
-    setBoneCharRot("clavicle_L", clavCur.fL * 0.35, 0, -(breath * 3.8 + clavCur.l * 2.2));
-    setBoneCharRot("clavicle_R", clavCur.fR * 0.35, 0,  (breath * 3.8 + clavCur.r * 2.2));
-
-    // 2) True 3-Joint Distributed Posterior Cervical Spine (C7 neck_01 -> C4 neck_02 -> C1 head):
-    // Distributes yaw (32%/34%/34%), pitch (22%/30%/48%), and roll (22%/30%/48%) smoothly while shoulders & V-neck stay 100% locked!
-    const totP = headCur.pitch * 0.95 + neckCur.pitch * 0.55 + neckMidCur.pitch * 0.35;
-    const totY = headCur.yaw   * 1.05 + neckCur.yaw   * 0.72 + neckMidCur.yaw   * 0.45;
-    const totR = headCur.roll  * 0.90 + neckCur.roll  * 0.48 + neckMidCur.roll  * 0.32;
-    setBoneCharRot("neck_01", totP * 0.22, totY * 0.32, totR * 0.22);
-    setBoneCharRot("neck_02", totP * 0.30, totY * 0.34, totR * 0.30);
-    setBoneCharRot("head",    totP * 0.48, totY * 0.34, totR * 0.48);
-
-    skinUniforms.uNeckRot.value.set(totP, totY, totR);
-    nikkiRoot.position.set(bodyCur.x, bodyCur.y, bodyCur.z);
-
-    // Damped-spring blonde hair physics reacting to BOTH head rotation AND walking/flinching translation!
-    const dyaw = (headCur.yaw - prevHeadYaw) / dt;
-    const dpitch = (headCur.pitch - prevHeadPitch) / dt;
-    const dxRoot = (bodyCur.x - prevRootX) / dt;
-    prevHeadYaw = headCur.yaw;
-    prevHeadPitch = headCur.pitch;
-    prevRootX = bodyCur.x;
-
-    const k = 34.0, damp = 5.6;
-    const ax = -k * springPos.x - damp * springVel.x - dyaw * 0.068 - dxRoot * 0.14;
-    const ay = -k * springPos.y - damp * springVel.y + dpitch * 0.055;
-    springVel.x += ax * dt;
-    springVel.y += ay * dt;
-    springPos.x = THREE.MathUtils.clamp(springPos.x + springVel.x * dt, -0.058, 0.058);
-    springPos.y = THREE.MathUtils.clamp(springPos.y + springVel.y * dt, -0.042, 0.042);
+      // Subtle SIGGRAPH "Eyes Alive" additive microsaccades on top of Blender's authored eye bones
+      const msY = microGazeYaw * 0.45 + ocularTremorY;
+      const msP = microGazePitch * 0.45 + ocularTremorP;
+      for (const ebName of ["eye_L", "eye_R"]) {
+        const eb = realBones[ebName];
+        if (eb && eb.userData.worldRestQ) {
+          _tmpEul.set(-msP, msY, 0, "YXZ");
+          _tmpQ.setFromEuler(_tmpEul);
+          _tmpQ2.copy(eb.userData.invWorldRestQ).multiply(_tmpQ).multiply(eb.userData.worldRestQ);
+          eb.quaternion.multiply(_tmpQ2);
+        }
+      }
+      // Feed live head bone angular velocity into Marschner hair secondary sway
+      const hb = realBones["head"];
+      const liveYaw = hb ? hb.rotation.y : 0;
+      const livePitch = hb ? hb.rotation.x : 0;
+      skinUniforms.uNeckRot.value.set(livePitch, liveYaw * 2.2, hb ? hb.rotation.z : 0);
+      const dyaw = (liveYaw - prevHeadYaw) / dt;
+      const dpitch = (livePitch - prevHeadPitch) / dt;
+      prevHeadYaw = liveYaw;
+      prevHeadPitch = livePitch;
+      const k = 34.0, damp = 5.6;
+      springVel.x += (-k * springPos.x - damp * springVel.x - dyaw * 0.085) * dt;
+      springVel.y += (-k * springPos.y - damp * springVel.y + dpitch * 0.065) * dt;
+      springPos.x = THREE.MathUtils.clamp(springPos.x + springVel.x * dt, -0.055, 0.055);
+      springPos.y = THREE.MathUtils.clamp(springPos.y + springVel.y * dt, -0.040, 0.040);
+      nikkiRoot.position.set(bodyCur.x, bodyCur.y, bodyCur.z);
+    } else {
+      // Fallback if GLB has no embedded animations
+      applySmoothedMorphs(Math.min(1, dt * morphSpeed));
+    }
 
     // Step REAL 60 FPS Verlet Hair & Cloth Physics Solvers in the Web Renderer!
     if (verletSims.length > 0) {
