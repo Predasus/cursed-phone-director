@@ -97,10 +97,10 @@ def regrade_artist_hair_to_mandy_blonde(src_png, out_rgba_path, out_nrm_path, ta
     else:
         t = lum
 
-    # 3-stop Mandy GTA VI balayage ramp (rich dirty-blonde depth locked to mandy_turnaround_proportions.png!)
-    c0 = np.array([0.13, 0.098, 0.065], dtype=np.float32)
-    c1 = np.array([0.44, 0.340, 0.210], dtype=np.float32)
-    c2 = np.array([0.72, 0.590, 0.370], dtype=np.float32)
+    # 3-stop Mandy GTA VI cool ash-bronde / dirty-blonde balayage (locked to mandy_turnaround_proportions.png, zero banana-yellow!)
+    c0 = np.array([0.065, 0.052, 0.038], dtype=np.float32)
+    c1 = np.array([0.240, 0.198, 0.142], dtype=np.float32)
+    c2 = np.array([0.500, 0.428, 0.305], dtype=np.float32)
     t_lo = np.clip(t / 0.52, 0.0, 1.0)[:, :, None]
     t_hi = np.clip((t - 0.52) / 0.48, 0.0, 1.0)[:, :, None]
     out_rgb = np.where(t[:, :, None] < 0.52, c0 * (1.0 - t_lo) + c1 * t_lo, c1 * (1.0 - t_hi) + c2 * t_hi)
@@ -258,11 +258,11 @@ def bake_brows_onto_face_albedo(head_obj, alb_srgb):
                 splat = np.exp(-d2 * 1.4) * strength * (1.0 - 0.35 * tt)
                 brow_alpha[y0:y1, x0:x1] = np.maximum(brow_alpha[y0:y1, x0:x1], splat)
 
-    # Mandy GTA VI defined medium-dark ash-brown feathered brows (locked to mandy_turnaround_proportions.png)
-    brow_col = np.array([0.095, 0.068, 0.046], dtype=np.float32)
-    a3 = np.clip(brow_alpha * 1.15, 0.0, 0.86)[:, :, None]
+    # Barely-there soft under-skin brow shadow (0.18 max) so real skin pores show between individual 3D brow hairs!
+    brow_col = np.array([0.16, 0.125, 0.092], dtype=np.float32)
+    a3 = np.clip(brow_alpha * 0.22, 0.0, 0.18)[:, :, None]
     out = alb_srgb * (1.0 - a3) + brow_col * a3
-    print("[Brows] Projected Hero01_Brows onto 2048x2048 face albedo (Mandy defined ash-brown).", flush=True)
+    print("[Brows] Projected subtle under-brow skin tint onto 2048x2048 face albedo.", flush=True)
     return np.clip(out, 0.0, 1.0)
 
 
@@ -341,14 +341,16 @@ def generate_pbr_textures(head_obj=None):
     os.makedirs(TEX_DIR, exist_ok=True)
     print("[PBR] Re-grading artist CC0 ponytail + face-framing hair textures + baking Cycles AO & Mandy skin...", flush=True)
 
-    # 1. Artist-painted CC0 sleek ponytail RGBA texture re-graded to Mandy balayage blonde (clean, crisp 1024x1024)
+    # 1. Artist-painted CC0 wavy center-parted shoulder-length hair (`elvs_short_daisy_hair`) matching Mandy GTA VI!
     regrade_artist_hair_to_mandy_blonde(
-        os.path.join(CC0_HAIR_DIR, "ponytail01", "ponytail01_diffuse.png"),
+        os.path.join(CC0_HAIR_DIR, "elvs_short_daisy_hair", "daisyhair1.png"),
         os.path.join(TEX_DIR, "mandy_ponytail_rgba.png"),
-        os.path.join(TEX_DIR, "mandy_ponytail_normal.jpg"),
+        None,
         target_size=1024,
         darken_roots=False,
     )
+    hair_nrm = downsample_avg(load_exr_np(os.path.join(CC0_HAIR_DIR, "elvs_short_daisy_hair", "daisyhair1_normals.png"))[:, :, :3], 1024)
+    save_np_image(hair_nrm, os.path.join(TEX_DIR, "mandy_ponytail_normal.jpg"), fmt="JPEG", quality=90)
     # Rich dark charcoal-black cotton fabric with real artist-baked fold AO & weave normal map (NOT flat light grey!)
     top_ao = downsample_avg(load_exr_np(os.path.join(CC0_CLOTHES_DIR, "female_sportsuit01", "female_sportsuit01_ao.png"))[:, :, :3], 1024)
     top_col = np.clip(top_ao * np.array([0.018, 0.020, 0.025], dtype=np.float32), 0.0, 1.0)
@@ -629,26 +631,26 @@ def build_mandy_ponytail_and_face_framing(head_obj):
         nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
         return mat
 
-    # 2. Real Artist-Sculpted CC0 Sleek Tight Ponytail (`ponytail01.obj`) - clean silhouette, zero floating side ribbons!
+    # 2. Real Artist-Sculpted CC0 Wavy Center-Parted Shoulder-Length Hair (`elvs_short_daisyh1.obj` — exact Mandy GTA VI silhouette!)
     mat_pony = make_hair_mat(
         "Nikki_HairCrownMat",
         os.path.join(TEX_DIR, "mandy_ponytail_rgba.png"),
         os.path.join(TEX_DIR, "mandy_ponytail_normal.jpg"),
     )
     crown_obj = load_makehuman_obj_mesh(
-        os.path.join(CC0_HAIR_DIR, "ponytail01", "ponytail01.obj"),
+        os.path.join(CC0_HAIR_DIR, "elvs_short_daisy_hair", "elvs_short_daisyh1.obj"),
         "Nikki_HairCrown",
         head_obj,
         island_filter=None,
-        sx=0.106, sy=0.106, sz=0.108, ty=0.011, tz=0.143,
-        min_clear=0.0016,
+        sx=0.109, sy=0.109, sz=0.109, ty=0.024, tz=0.152,
+        min_clear=0.0,
     )
     crown_obj.data.materials.append(mat_pony)
-    print("[HairGroom] Fitted clean CC0 sleek blonde ponytail01 (removed floating side ribbons).", flush=True)
+    print("[HairGroom] Fitted artist-sculpted CC0 Mandy wavy shoulder-length hair (rigid clean clearance, zero eye pinch).", flush=True)
 
 
 def build_brows_and_lashes_mesh(src_curves_name, out_name, width_scale=0.55, stride=2, base_col=(0.058, 0.040, 0.030, 1.0), alpha=0.72):
-    """Convert Blender Hair Curves (Lashes) into curved, tapered natural lashes — fine delicate lower lashes (no pencil tick-marks!)."""
+    """Convert Blender Hair Curves (Lashes or Brows) into tapered 3D strands with anatomical feathering and per-strand melanin variation."""
     cobj = bpy.data.objects.get(src_curves_name)
     if not cobj or cobj.type != "CURVES":
         return None
@@ -657,7 +659,21 @@ def build_brows_and_lashes_mesh(src_curves_name, out_name, width_scale=0.55, str
     cdata.points.foreach_get("position", pts)
     pts = pts.reshape(-1, 3)
 
+    is_brows = "Brows" in out_name
+    rng = np.random.default_rng(77 if is_brows else 19)
+    # 5-stop natural ash-blonde / taupe / dark-ash-brown brow strand palette
+    brow_palette = [
+        np.array([0.055, 0.042, 0.030], dtype=np.float32),
+        np.array([0.095, 0.072, 0.050], dtype=np.float32),
+        np.array([0.135, 0.105, 0.074], dtype=np.float32),
+        np.array([0.195, 0.155, 0.110], dtype=np.float32),
+        np.array([0.265, 0.215, 0.152], dtype=np.float32),
+    ]
+    brow_weights = [0.22, 0.30, 0.24, 0.16, 0.08]
+
     bm = bmesh.new()
+    col_layer = bm.loops.layers.color.new("Col") if is_brows else None
+
     for ci, curve in enumerate(cdata.curves):
         if ci % stride != 0:
             continue
@@ -665,17 +681,39 @@ def build_brows_and_lashes_mesh(src_curves_name, out_name, width_scale=0.55, str
         cnt = curve.points_length
         if cnt < 2:
             continue
-        a = pts[p0]
-        is_lower = float(a[2]) < 0.0355
-        # Keep lower lashes sparse & delicate (skip 60% of lower lashes, shorten & thin by 55%!)
-        if is_lower and (ci % 3 != 0):
-            continue
-        b = pts[p0 + cnt - 1]
-        if is_lower:
-            b = a + (b - a) * 0.58
-        m = pts[p0 + cnt // 2] if cnt >= 3 else 0.5 * (a + b)
-        if is_lower:
-            m = 0.5 * (a + b)
+        a = pts[p0].copy()
+        b = pts[p0 + cnt - 1].copy()
+        m = pts[p0 + cnt // 2].copy() if cnt >= 3 else 0.5 * (a + b)
+
+        if is_brows:
+            ax = abs(float(a[0]))
+            # Medial (inner) brow head feathering: progressively thin out inner edge so brow starts with airy individual hairs!
+            medial_t = float(np.clip((ax - 0.011) / 0.015, 0.0, 1.0))  # 0 at nose bridge, 1 past inner brow head
+            tail_t = float(np.clip((0.054 - ax) / 0.012, 0.0, 1.0))    # tapers cleanly at outer tail
+            keep_prob = 0.38 + 0.62 * medial_t
+            if rng.random() > keep_prob:
+                continue
+            # Organic length, slight curl jitter, and width variation per strand
+            len_mul = float(rng.uniform(0.76, 1.16)) * (0.78 + 0.22 * medial_t)
+            b = a + (b - a) * len_mul + rng.uniform(-0.00035, 0.00035, size=3).astype(np.float32)
+            m = a + (m - a) * len_mul + rng.uniform(-0.00020, 0.00020, size=3).astype(np.float32)
+            hw = 0.00034 * width_scale * float(rng.uniform(0.58, 1.15)) * (0.55 + 0.45 * medial_t) * (0.72 + 0.28 * tail_t)
+            # Pick natural per-strand melanin tone + lighter medial head & tapered lighter tips
+            tone_idx = int(rng.choice(len(brow_palette), p=brow_weights))
+            strand_col = brow_palette[tone_idx] * (1.28 - 0.28 * medial_t) * float(rng.uniform(0.86, 1.14))
+            c_root = np.clip(strand_col * 0.82, 0.0, 1.0)
+            c_mid = np.clip(strand_col * 1.02, 0.0, 1.0)
+            c_tip = np.clip(strand_col * 1.24, 0.0, 1.0)
+        else:
+            is_lower = float(a[2]) < 0.0355
+            # Keep lower lashes sparse & delicate (skip 60% of lower lashes, shorten & thin by 55%!)
+            if is_lower and (ci % 3 != 0):
+                continue
+            if is_lower:
+                b = a + (b - a) * 0.58
+                m = 0.5 * (a + b)
+            hw = 0.00038 * width_scale * (0.45 if is_lower else 1.05)
+
         tang = b - a
         ln = np.linalg.norm(tang)
         if ln < 1e-5:
@@ -686,15 +724,25 @@ def build_brows_and_lashes_mesh(src_curves_name, out_name, width_scale=0.55, str
             perp = np.array([1.0, 0.0, 0.0], dtype=np.float32)
         else:
             perp /= pn
-        hw = 0.00038 * width_scale * (0.45 if is_lower else 1.05)
         v0 = bm.verts.new((a - perp * hw).tolist())
         v1 = bm.verts.new((a + perp * hw).tolist())
-        v2 = bm.verts.new((m + perp * (hw * 0.52)).tolist())
-        v3 = bm.verts.new((m - perp * (hw * 0.52)).tolist())
+        v2 = bm.verts.new((m + perp * (hw * 0.48)).tolist())
+        v3 = bm.verts.new((m - perp * (hw * 0.48)).tolist())
         v4 = bm.verts.new(b.tolist())
         try:
-            bm.faces.new([v0, v1, v2, v3])
-            bm.faces.new([v3, v2, v4])
+            f1 = bm.faces.new([v0, v1, v2, v3])
+            f2 = bm.faces.new([v3, v2, v4])
+            if is_brows and col_layer is not None:
+                c0 = (float(c_root[0]), float(c_root[1]), float(c_root[2]), 1.0)
+                cm = (float(c_mid[0]), float(c_mid[1]), float(c_mid[2]), 1.0)
+                ct = (float(c_tip[0]), float(c_tip[1]), float(c_tip[2]), 1.0)
+                f1.loops[0][col_layer] = c0
+                f1.loops[1][col_layer] = c0
+                f1.loops[2][col_layer] = cm
+                f1.loops[3][col_layer] = cm
+                f2.loops[0][col_layer] = cm
+                f2.loops[1][col_layer] = cm
+                f2.loops[2][col_layer] = ct
         except ValueError:
             pass
 
@@ -706,12 +754,19 @@ def build_brows_and_lashes_mesh(src_curves_name, out_name, width_scale=0.55, str
     mat = bpy.data.materials.new(out_name + "Mat")
     mat.use_nodes = True
     mat.blend_method = "BLEND"
-    bsdf = mat.node_tree.nodes["Principled BSDF"]
-    bsdf.inputs["Base Color"].default_value = base_col
+    nt = mat.node_tree
+    bsdf = nt.nodes["Principled BSDF"]
+    if is_brows:
+        vc = nt.nodes.new("ShaderNodeVertexColor")
+        vc.layer_name = "Col"
+        nt.links.new(vc.outputs["Color"], bsdf.inputs["Base Color"])
+        bsdf.inputs["Roughness"].default_value = 0.56
+    else:
+        bsdf.inputs["Base Color"].default_value = base_col
+        bsdf.inputs["Roughness"].default_value = 0.62
     bsdf.inputs["Alpha"].default_value = alpha
-    bsdf.inputs["Roughness"].default_value = 0.62
     obj.data.materials.append(mat)
-    print(f"[{out_name}] Converted curves -> {len(me.polygons)} glTF-ready dark strand tris.", flush=True)
+    print(f"[{out_name}] Converted curves -> {len(me.polygons)} glTF-ready tapered strand tris.", flush=True)
     return obj
 
 
@@ -817,13 +872,17 @@ def separate_articulated_eyes(head_obj):
                 r_ax = math.hypot(co.x, co.z)
                 # Iris aperture radius is ~0.0062m on a 12mm human eyeball
                 bowl = max(0.0, 1.0 - (r_ax / 0.0064) ** 2)
-                co.y += bowl * 0.0024  # recess concave iris & pupil 2.4mm inward!
+                co.y += bowl * 0.0022  # recess concave iris & pupil 2.2mm inward!
         for vi in cornea_v_idx:
             co = eye_obj.data.vertices[vi].co
-            if co.y < -0.003:  # front corneal dome
+            # Shrink outer watery dome snugly onto the eyeball (0.935x) so it NEVER clips through upper/lower eyelids!
+            co.x *= 0.935
+            co.y *= 0.935
+            co.z *= 0.935
+            if co.y < -0.003:  # front corneal dome strictly within iris limbus
                 r_ax = math.hypot(co.x, co.z)
-                dome = max(0.0, 1.0 - (r_ax / 0.0072) ** 2)
-                co.y -= dome * 0.0014  # bulge outer glass cornea 1.4mm forward!
+                dome = max(0.0, 1.0 - (r_ax / 0.0058) ** 2)
+                co.y -= dome * 0.00045  # subtle anatomical 0.45mm corneal curve (zero eyelid poke-through!)
         for p in eye_obj.data.polygons:
             p.use_smooth = True
 
@@ -865,7 +924,30 @@ def simulate_fitted_cloth_top(head_obj):
         sx=0.109, sy=0.110, sz=0.108, ty=0.003, tz=0.149,
         min_clear=0.0065,
     )
-    print(f"[Clothes] Replaced with artist-sculpted CC0 fitted V-neck top ({len(top_obj.data.vertices)} verts).", flush=True)
+    # Trim/flatten the two tiny sports-zipper collar tabs sticking up at the upper shoulder edge (bz > -0.155)
+    tme = top_obj.data
+    adj = [set() for _ in range(len(tme.vertices))]
+    for e in tme.edges:
+        adj[e.vertices[0]].add(e.vertices[1])
+        adj[e.vertices[1]].add(e.vertices[0])
+    # Smooth upper collar rim vertices 4 iterations so the V-neck sits flat and tailored along the collarbones
+    for _ in range(4):
+        new_pos = {}
+        for vi, v in enumerate(tme.vertices):
+            if v.co.z > -0.165 and adj[vi]:
+                avg = Vector((0.0, 0.0, 0.0))
+                for nb in adj[vi]:
+                    avg += tme.vertices[nb].co
+                avg /= len(adj[vi])
+                # Blend toward smooth neighbor average + gently relax any upward spike
+                p = v.co.lerp(avg, 0.55)
+                if p.z > -0.132:
+                    p.z = -0.132 + (p.z - (-0.132)) * 0.25
+                new_pos[vi] = p
+        for vi, p in new_pos.items():
+            tme.vertices[vi].co = p
+    tme.update()
+    print(f"[Clothes] Replaced with artist-sculpted CC0 fitted V-neck top ({len(top_obj.data.vertices)} verts, collar smoothed).", flush=True)
 
 
 def rebuild_gltf_materials(head_obj, eye_objs=()):
@@ -915,8 +997,8 @@ def rebuild_gltf_materials(head_obj, eye_objs=()):
     m_back = make_pbr("Nikki_Back_PBR",
         os.path.join(TEX_DIR, "nikki_back_albedo.jpg"),
         rgh_val=0.58, ior=1.40)
-    m_gums = make_pbr("Nikki_Gums_PBR", base_col=(0.24, 0.08, 0.08, 1.0), rgh_val=0.35)
-    m_teeth = make_pbr("Nikki_Teeth_PBR", base_col=(0.76, 0.72, 0.66, 1.0), rgh_val=0.22)
+    m_gums = make_pbr("Nikki_Gums_PBR", base_col=(0.14, 0.045, 0.048, 1.0), rgh_val=0.30)
+    m_teeth = make_pbr("Nikki_Teeth_PBR", base_col=(0.48, 0.44, 0.39, 1.0), rgh_val=0.18)
     m_cornea = make_pbr("Nikki_Cornea_PBR", base_col=(1.0, 1.0, 1.0, 1.0), rgh_val=0.02, ior=1.376, alpha=0.08)
     m_iris = make_pbr("Nikki_Iris_PBR", os.path.join(TEX_DIR, "nikki_eye_combined.jpg"), rgh_val=0.18)
     m_lac = make_pbr("Nikki_Lacrimal_PBR", base_col=(0.86, 0.78, 0.78, 1.0), rgh_val=0.04, alpha=0.34)
@@ -961,9 +1043,11 @@ def main():
     bake_id_hero01_into_basis(head_obj)
     generate_pbr_textures(head_obj)
 
-    # Convert Lashes BEFORE removing Curves, and bind them to all 55 FACS eyelid morphs!
+    # Convert Lashes & 3D Tapered Eyebrow Strands BEFORE removing Curves, and bind BOTH to all 55 FACS morphs!
     lashes_obj = build_brows_and_lashes_mesh("Hero01_Lashes", "Nikki_Lashes", width_scale=0.34, stride=1, base_col=(0.045, 0.032, 0.024, 1.0), alpha=0.68)
     bind_lashes_to_head_morphs(lashes_obj, head_obj)
+    brows_obj = build_brows_and_lashes_mesh("Hero01_Brows", "Nikki_Brows", width_scale=0.42, stride=2, base_col=(0.115, 0.084, 0.056, 1.0), alpha=0.84)
+    bind_lashes_to_head_morphs(brows_obj, head_obj)
 
     # Build Mandy's sleek blonde ponytail directly from Hero01_Hair curves + wavy face-framing strands BEFORE deleting Hero01_Hair!
     build_mandy_ponytail_and_face_framing(head_obj)

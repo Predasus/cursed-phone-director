@@ -345,7 +345,8 @@
     uFrownW: { value: 0.0 },
     uSmileW: { value: 0.0 },
     uBrowUpW: { value: 0.0 },
-    uBlinkShadow: { value: 0.0 }
+    uBlinkShadow: { value: 0.0 },
+    uPupilScale: { value: 1.0 }
   };
 
   function patchSkinSSS(mat) {
@@ -495,19 +496,25 @@
       shader.uniforms.uKeyDir = skinUniforms.uKeyDir;
       shader.uniforms.uKeyCol = skinUniforms.uKeyCol;
       shader.uniforms.uBlinkShadow = skinUniforms.uBlinkShadow;
+      shader.uniforms.uPupilScale = skinUniforms.uPupilScale;
       shader.fragmentShader =
         `uniform float uCurse;
          uniform float uHorrorTime;
          uniform vec3 uKeyDir;
          uniform vec3 uKeyCol;
-         uniform float uBlinkShadow;\n` +
+         uniform float uBlinkShadow;
+         uniform float uPupilScale;\n` +
         shader.fragmentShader.replace(
           "#include <map_fragment>",
           `#ifdef USE_MAP
-             // True IOR 1.376 Corneal Parallax Refraction: shifts recessed iris UV by anterior-chamber depth as eye rotates!
+             // True IOR 1.376 Corneal Parallax Refraction + Real-Time Physiological Pupil Dilation (Hippus + Emotion)!
              vec2 eyeUv = vMapUv;
-             float irisR = length(eyeUv - vec2(0.5, 0.5));
+             vec2 dIris = eyeUv - vec2(0.5, 0.5);
+             float irisR = length(dIris);
              if (irisR < 0.43) {
+               // Radially contract/dilate the inner iris collarette around the pupil (preserves outer limbus radius!)
+               float dilateMask = smoothstep(0.42, 0.14, irisR);
+               eyeUv = vec2(0.5, 0.5) + dIris * mix(1.0, 1.0 / max(0.75, uPupilScale), dilateMask);
                vec3 V_par = normalize(vViewPosition);
                vec3 N_par = normalize(vNormal);
                vec3 refr = refract(-V_par, N_par, 1.0 / 1.376);
@@ -615,8 +622,8 @@
     cloned.alphaTest = isCrown ? 0.15 : 0.20;
     cloned.transparent = false;
     cloned.depthWrite = true;
-    cloned.roughness = 0.38;
-    cloned.envMapIntensity = 0.42;
+    cloned.roughness = 0.58;
+    cloned.envMapIntensity = 0.30;
     cloned.onBeforeCompile = (shader) => {
       shader.uniforms.uHairTime = hairUniforms.uHairTime;
       shader.uniforms.uHairLag = hairUniforms.uHairLag;
@@ -860,7 +867,7 @@
 
   // Load nikki_live.glb (cache-busted so browsers & OBS never serve stale model)
   const loader = new window.GLTFLoader();
-  loader.load("assets/nikki_live.glb?v=20261228_v8", (gltf) => {
+  loader.load("assets/nikki_live.glb?v=20261228_v10", (gltf) => {
     const model = gltf.scene;
     morphMeshes = [];
     let faceBoundsObj = null;
@@ -879,7 +886,7 @@
           morphKeys = Object.keys(morphDict);
           state.morphCount = morphKeys.length;
         }
-        if (!faceBoundsObj && !obj.name.includes("Lashes")) faceBoundsObj = obj;
+        if (!faceBoundsObj && !obj.name.includes("Lashes") && !obj.name.includes("Brows")) faceBoundsObj = obj;
       }
 
       const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
@@ -925,9 +932,10 @@
           });
           if (Array.isArray(obj.material)) obj.material[mi] = occMat;
           else obj.material = occMat;
-        } else if (m.name.includes("Nikki_Lashes")) {
+        } else if (m.name.includes("Nikki_Lashes") || m.name.includes("Nikki_Brows")) {
           m.transparent = true;
-          m.alphaTest = 0.15;
+          m.alphaTest = m.name.includes("Brows") ? 0.10 : 0.15;
+          m.roughness = 0.52;
           m.depthWrite = false;
         }
       }
@@ -978,10 +986,10 @@
           pinFn: (x, y, z) => y > 0.065 ? 1.0 : Math.max(0, Math.min(1, (y - (-0.015)) / 0.080))
         }));
       } else if (obj.name.includes("HairCrown")) {
-        // Sleek ponytail: scalp crown pinned (z >= -0.068), free ponytail hanging behind neck simulates with real gravity & whip!
+        // Wavy Mandy shoulder-length hair: crown/temples pinned cleanly (y > 0.055), lower wavy lengths sway smoothly with Verlet inertia (zero eye collision!)
         verletSims.push(new VerletMeshSim(obj, {
-          damping: 0.93, gravity: -2.6, stiffness: 0.16, iters: 2, collideHead: true, windScale: 0.35,
-          pinFn: (x, y, z) => (z > -0.068 || y > 0.070) ? 1.0 : Math.max(0, Math.min(1, (y - (-0.060)) / 0.130))
+          damping: 0.92, gravity: -1.6, stiffness: 0.30, iters: 2, collideHead: false, windScale: 0.28,
+          pinFn: (x, y, z) => y > 0.055 ? 1.0 : Math.max(0.24, Math.min(1.0, (y - (-0.11)) / 0.165))
         }));
       } else if (obj.name.includes("RibbedTop")) {
         // Draped V-neck top: collar & shoulders stay cleanly fitted (y > -0.215), lower chest/hem ripples with Verlet inertia!
@@ -1867,6 +1875,10 @@
       setMorphExact("cheekSquint_R", Math.max(morphTargetsDesired.cheekSquint_R || 0, blinkR * 0.10));
     }
     skinUniforms.uBlinkShadow.value = Math.max(blink, (morphTargetsDesired.eyeSquint_L || 0) * 0.45);
+    // Real-time physiological pupil dilation: subtle continuous hippus breathing + dilation on eye-lock / startle / curse!
+    const hippus = Math.sin(t * 1.45) * 0.032 + Math.sin(t * 3.1) * 0.014;
+    const emoDilate = Math.min(0.28, (state.uncanny || 0) * 0.24 + (morphTargetsDesired.eyeWide_L || 0) * 0.16);
+    skinUniforms.uPupilScale.value = 1.0 + hippus + emoDilate;
     const bellsPitch = blink * 0.065; // physiological Bell's phenomenon upward eye roll during blink!
 
     // Drive physical 3D articulated eyeballs (`Nikki_Eye_L`, `Nikki_Eye_R`) + Bell's roll + horror wall-eye divergence!
