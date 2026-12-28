@@ -642,11 +642,19 @@ def build_mandy_ponytail_and_face_framing(head_obj):
         "Nikki_HairCrown",
         head_obj,
         island_filter=None,
-        sx=0.109, sy=0.109, sz=0.109, ty=0.024, tz=0.152,
+        sx=0.102, sy=0.104, sz=0.107, ty=0.022, tz=0.152,
         min_clear=0.0,
     )
+    # Taper wide lateral blowout side-curtain puff smoothly inward while keeping 100% full scalp coverage on top!
+    cme = crown_obj.data
+    for v in cme.vertices:
+        ax = abs(v.co.x)
+        if ax > 0.066:
+            new_ax = 0.066 + (ax - 0.066) * 0.50
+            v.co.x = math.copysign(new_ax, v.co.x)
+    cme.update()
     crown_obj.data.materials.append(mat_pony)
-    print("[HairGroom] Fitted artist-sculpted CC0 Mandy wavy shoulder-length hair (rigid clean clearance, zero eye pinch).", flush=True)
+    print("[HairGroom] Fitted slimmed CC0 Mandy wavy hair (sleek crown & tapered sides, zero puff).", flush=True)
 
 
 def build_brows_and_lashes_mesh(src_curves_name, out_name, width_scale=0.55, stride=2, base_col=(0.058, 0.040, 0.030, 1.0), alpha=0.72):
