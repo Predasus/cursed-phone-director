@@ -1,18 +1,12 @@
 # Cursed Phone Director
 
-### 3:45 AM · Mandy is not alone
+### Mandy at 3:45 AM
 
-A dark portrait performance from the live Unreal Editor scene. Mandy faces the phone; the apparition comes into view behind her. This is what the current 9:16 render target showed on December 30, 2026.
+A live 9:16 Unreal performance built around the dark room, a practical lamp, and the ocean window. The current public reel focuses on Mandy and the authored Table Cam scene.
 
-[**Watch the current Unreal capture**](docs/clips/unreal_mandy_apparition_live_2026-12-30.mp4) · [OBS Python addon and setup](#obs-python-addon) · [Interactive OBS preview](https://predasus.github.io/cursed-phone-director/)
+[Watch the Unreal Table Cam preview](docs/clips/unreal_mandy_table_cam_2026-12-30.mp4) · [OBS Python addon and setup](#obs-python-addon) · [Interactive OBS preview](https://predasus.github.io/cursed-phone-director/)
 
-| Moving portrait — click to play the full clip | Apparition close-up | Ocean window / selfie framing |
-| :---: | :---: | :---: |
-| [![Mandy approaches the phone while a dark-haired apparition stands behind her](docs/assets/unreal_mandy_apparition_live_preview.gif)](docs/clips/unreal_mandy_apparition_live_2026-12-30.mp4) | ![Mandy's black tears and the apparition visible behind her in the current Unreal scene](docs/assets/unreal_mandy_apparition_live_still.jpg) | ![Mandy in the dim room with the moonlit ocean window behind her](docs/assets/unreal_mandy_ocean_window_live_still.jpg) |
-
-**Captured in the open Unreal level:** `/Game/Maps/L_MandyDoorway_345AM`, through `RT_MandySpout_9x16`. The linked web cut is 10 seconds, 360 × 640, silent, and encoded at 7 FPS from live editor frames. It is a visual preview, not a frame-rate benchmark.
-
-The ghost silhouette, Sable face and groom are visible in this capture. The gaunt MetaHuman body and reliable eye-covering black hair are still in progress. The authored scene director and portrait output are editor-driven; a packaged Unreal-to-OBS feed is not yet verified.
+The public scene footage is a silent editor capture. The OBS Python addon below is a separate component; packaged Unreal-to-OBS output is still pending verification.
 
 ---
 
