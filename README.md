@@ -2,11 +2,21 @@
 
 ### Mandy at 3:45 AM
 
-A live 9:16 Unreal performance built around the dark room, a practical lamp, and the ocean window. The current public reel focuses on Mandy and the authored Table Cam scene.
+<p align="center">
+  <a href="docs/clips/unreal_mandy_table_cam_2026-12-30.mp4"><img src="docs/assets/unreal_vibe_collage.gif" alt="Six moving views of the live Unreal scene: lamplight, Mandy crossing the dark room, and her phone camera portrait" width="600"></a>
+</p>
 
-[Watch the Unreal Table Cam preview](docs/clips/unreal_mandy_table_cam_2026-12-30.mp4) · [OBS Python addon and setup](#obs-python-addon) · [Interactive OBS preview](https://predasus.github.io/cursed-phone-director/)
+<p align="center"><strong>The room stays dark. Mandy keeps the camera rolling.</strong></p>
 
-The public scene footage is a silent editor capture. The OBS Python addon below is a separate component; packaged Unreal-to-OBS output is still pending verification.
+| The lamp | Something moves | Closer |
+| :---: | :---: | :---: |
+| ![A practical lamp warms the dark room](docs/assets/unreal_vibe_lamp.gif) | ![Mandy approaches in the dim room](docs/assets/unreal_vibe_approach.gif) | ![Mandy crosses the frame](docs/assets/unreal_vibe_crossing.gif) |
+| **At the lens** | **Phone camera** | **Black tears** |
+| ![Mandy near the camera](docs/assets/unreal_vibe_closeup.gif) | ![Mandy holds the portrait camera](docs/assets/unreal_vibe_selfie.gif) | ![Mandy moves in the phone portrait](docs/assets/unreal_vibe_tears.gif) |
+
+[Watch the 11-second Table Cam take](docs/clips/unreal_mandy_table_cam_2026-12-30.mp4) · [Visit the interactive OBS preview](https://predasus.github.io/cursed-phone-director/) · [Install the OBS Python addon](#obs-python-addon)
+
+These silent loops were captured from the live Unreal 9:16 render target on December 30, 2026. The OBS Python addon below is a separate component; packaged Unreal-to-OBS output is still pending verification.
 
 ---
 
