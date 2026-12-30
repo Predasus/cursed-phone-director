@@ -6,15 +6,6 @@
 
 <p align="center"><strong>Guarded · Talking · Uneasy · Stare · Agitated · Crying</strong></p>
 
-<p align="center">
-<img src="docs/assets/mandy_emotion_guarded.gif" width="150" alt="Mandy guarded in the live Unreal portrait feed">
-<img src="docs/assets/mandy_emotion_talking.gif" width="150" alt="Mandy talking in the live Unreal portrait feed">
-<img src="docs/assets/mandy_emotion_uneasy.gif" width="150" alt="Mandy uneasy in the live Unreal portrait feed">
-<img src="docs/assets/mandy_emotion_stare.gif" width="150" alt="Mandy black-eyed stare in the live Unreal portrait feed">
-<img src="docs/assets/mandy_emotion_anger.gif" width="150" alt="Mandy agitated in the live Unreal portrait feed">
-<img src="docs/assets/mandy_emotion_crying.gif" width="150" alt="Mandy crying in the live Unreal portrait feed">
-</p>
-
 Mandy's main 9:16 performance feed, captured live in Unreal on December 30, 2026. These are silent editor previews of her expressions and camera movement. The dim room, phone light, and window are part of the current Unreal look. The authored scenes are still in progress and are not used in this gallery.
 
 [Explore the website](https://predasus.github.io/cursed-phone-director/) · [Install the OBS Python addon](#obs-python-addon)
