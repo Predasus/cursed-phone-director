@@ -2,9 +2,13 @@
 
 ### Mandy at 3:45 AM
 
-<p align="center"><img src="docs/assets/mandy_emotion_strip.gif" width="960" alt="Six moving portraits of Mandy progressing from guarded and talking through unease, a fixed stare, agitation, and crying"></p>
+<p align="center">
+<img src="docs/assets/mandy_angle_left_smooth.gif" width="240" alt="Nine-second smooth loop from left angle in Mandy's dim phone portrait">
+<img src="docs/assets/mandy_angle_center_smooth.gif" width="240" alt="Nine-second smooth loop from center angle in Mandy's dim phone portrait">
+<img src="docs/assets/mandy_angle_right_smooth.gif" width="240" alt="Nine-second smooth loop from right angle in Mandy's dim phone portrait">
+</p>
 
-<p align="center"><strong>Guarded · Talking · Uneasy · Stare · Agitated · Crying</strong></p>
+<p align="center"><strong>Left angle · Center angle · Right angle · 9 seconds each · 24 fps</strong></p>
 
 Mandy's main 9:16 performance feed, captured live in Unreal on December 30, 2026. These are silent editor previews of her expressions and camera movement. The dim room, phone light, and window are part of the current Unreal look. The authored scenes are still in progress and are not used in this gallery.
 

@@ -231,6 +231,11 @@
   .obs-prototype[open] summary { border-radius:10px 10px 0 0; }
   .obs-prototype main { padding:22px 0; }
   @media(max-width:640px){ .unreal-main{padding:20px 0 14px;} .unreal-stage{padding:24px 14px;} .emotion-gallery{overflow-x:auto;} .emotion-gallery img{width:720px;max-width:none;} .emotion-labels{width:720px;} }
+  .angle-gallery { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; max-width:760px; }
+  .angle-gallery figure { min-width:0; margin:0; overflow:hidden; border:1px solid #3b3230; border-radius:9px; background:#030405; box-shadow:0 15px 38px rgba(0,0,0,.64); }
+  .angle-gallery img { display:block; width:100%; height:auto; }
+  .angle-gallery figcaption { padding:8px 10px; color:#d6baa7; text-align:center; text-transform:uppercase; font:700 10px/1.3 ui-monospace,Consolas,monospace; letter-spacing:.08em; }
+  @media(max-width:640px){ .angle-gallery { overflow-x:auto; grid-template-columns:repeat(3, minmax(190px, 1fr)); max-width:none; } .unreal-stage{overflow:hidden;} }
 </style>
 </head>
 <body>
@@ -250,8 +255,10 @@
       <p class="eyebrow">3:45 AM <span aria-hidden="true">·</span> LIVE UNREAL PORTRAIT</p>
       <h1 id="mandy-title">Stay on the line.</h1>
       <p class="unreal-lead">Mandy is alone in a room that barely gives her enough light. Her face changes before the camera cuts away.</p>
-      <div class="emotion-gallery" aria-label="Mandy's live performance emotions">
-        <img src="assets/mandy_emotion_strip.gif" width="960" height="284" alt="Six moving portraits in one line: Mandy guarded, talking, uneasy, staring, agitated, and crying">
+      <div class="angle-gallery" aria-label="Three extended views of Mandy's live portrait feed">
+        <figure><img src="assets/mandy_angle_left_smooth.gif" width="180" height="320" alt="Smooth nine-second left angle view of Mandy with the phone light at five percent"><figcaption>Left angle</figcaption></figure>
+        <figure><img src="assets/mandy_angle_center_smooth.gif" width="180" height="320" alt="Smooth nine-second center angle view of Mandy with the phone light at five percent"><figcaption>Center angle</figcaption></figure>
+        <figure><img src="assets/mandy_angle_right_smooth.gif" width="180" height="320" alt="Smooth nine-second right angle view of Mandy with the phone light at five percent"><figcaption>Right angle</figcaption></figure>
       </div>
       <div class="emotion-labels" aria-hidden="true"><span>Guarded</span><span>Talking</span><span>Uneasy</span><span>Stare</span><span>Agitated</span><span>Crying</span></div>
       <p class="capture-note">Captured from Mandy's main 9:16 Unreal performance feed · Silent editor footage · December 30, 2026</p>
