@@ -31,6 +31,13 @@
 
 - **Bundled 10-Clip Starter Pack + True Normal/Depth Sidecars:** All 10 bundled clips (`clips/`) shipped with RGB Normal+Depth sidecars (`clips/.depth/*_geo.mp4`) generated via [`fringe_relight_lab.py`](fringe_relight_lab.py).
 
+## Fresh Unreal portrait footage
+
+[Watch the December 30, 2026 Mandy Table Cam capture](docs/clips/unreal_mandy_table_cam_2026-12-30.mp4) (11 seconds, 360 × 640 web cut, silent). It was recorded from the separate Unreal project's 9:16 render target during one authored scene and is displayed on the [GitHub Pages demo](https://predasus.github.io/cursed-phone-director/). It is an Unreal scene preview, not proof that the OBS script drives the Unreal level or that the scene is running from a packaged executable.
+
+The Unreal apparition still uses a mannequin body with Sable face and groom; the requested gaunt MetaHuman body and hair over the eyes are pending. Automatic director beat advancement and packaged OBS output are also pending verification.
+
+
 ---
 
 ## Install Live While OBS Is Running (30 Seconds)
