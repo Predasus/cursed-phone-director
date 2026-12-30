@@ -2,21 +2,22 @@
 
 ### Mandy at 3:45 AM
 
+<p align="center"><img src="docs/assets/mandy_emotion_strip.gif" width="960" alt="Six moving portraits of Mandy progressing from guarded and talking through unease, a fixed stare, agitation, and crying"></p>
+
+<p align="center"><strong>Guarded · Talking · Uneasy · Stare · Agitated · Crying</strong></p>
+
 <p align="center">
-  <a href="docs/clips/unreal_mandy_table_cam_2026-12-30.mp4"><img src="docs/assets/unreal_vibe_collage.gif" alt="Six moving views of the live Unreal scene: lamplight, Mandy crossing the dark room, and her phone camera portrait" width="600"></a>
+<img src="docs/assets/mandy_emotion_guarded.gif" width="150" alt="Mandy guarded in the live Unreal portrait feed">
+<img src="docs/assets/mandy_emotion_talking.gif" width="150" alt="Mandy talking in the live Unreal portrait feed">
+<img src="docs/assets/mandy_emotion_uneasy.gif" width="150" alt="Mandy uneasy in the live Unreal portrait feed">
+<img src="docs/assets/mandy_emotion_stare.gif" width="150" alt="Mandy black-eyed stare in the live Unreal portrait feed">
+<img src="docs/assets/mandy_emotion_anger.gif" width="150" alt="Mandy agitated in the live Unreal portrait feed">
+<img src="docs/assets/mandy_emotion_crying.gif" width="150" alt="Mandy crying in the live Unreal portrait feed">
 </p>
 
-<p align="center"><strong>The room stays dark. Mandy keeps the camera rolling.</strong></p>
+Mandy's main 9:16 performance feed, captured live in Unreal on December 30, 2026. These are silent editor previews of her expressions and camera movement. The dim room, phone light, and window are part of the current Unreal look. The authored scenes are still in progress and are not used in this gallery.
 
-| The lamp | Something moves | Closer |
-| :---: | :---: | :---: |
-| ![A practical lamp warms the dark room](docs/assets/unreal_vibe_lamp.gif) | ![Mandy approaches in the dim room](docs/assets/unreal_vibe_approach.gif) | ![Mandy crosses the frame](docs/assets/unreal_vibe_crossing.gif) |
-| **At the lens** | **Phone camera** | **Black tears** |
-| ![Mandy near the camera](docs/assets/unreal_vibe_closeup.gif) | ![Mandy holds the portrait camera](docs/assets/unreal_vibe_selfie.gif) | ![Mandy moves in the phone portrait](docs/assets/unreal_vibe_tears.gif) |
-
-[Watch the 11-second Table Cam take](docs/clips/unreal_mandy_table_cam_2026-12-30.mp4) · [Visit the interactive OBS preview](https://predasus.github.io/cursed-phone-director/) · [Install the OBS Python addon](#obs-python-addon)
-
-These silent loops were captured from the live Unreal 9:16 render target on December 30, 2026. The OBS Python addon below is a separate component; packaged Unreal-to-OBS output is still pending verification.
+[Explore the website](https://predasus.github.io/cursed-phone-director/) · [Install the OBS Python addon](#obs-python-addon)
 
 ---
 

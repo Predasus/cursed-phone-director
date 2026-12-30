@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
-<title>Cursed Phone Director v3 — Live 3D Mandy + OBS Plugin</title>
+<title>Mandy at 3:45 AM — Cursed Phone Director</title>
 <style>
   :root {
     color-scheme: dark;
@@ -209,20 +209,59 @@
   .ftr-in { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
   footer a { color: #c7d0e8; text-decoration: none; }
   footer a:hover { text-decoration: underline; }
+  /* The current Unreal portrait leads; the OBS prototype lives below. */
+  :root { accent-color:#a74d4c; --bg:#07080a; --card:#111216; --bdr:#352b29; --tx:#ece8e3; --mut:#aaa6a4; --acc:#8d3f3f; --acc-hi:#e5ba9a; --red:#bd5a58; }
+  body { background:radial-gradient(circle at 15% 26%,rgba(174,91,42,.15),transparent 24%),radial-gradient(circle at 85% 18%,rgba(62,106,131,.10),transparent 27%),#07080a; }
+  header { background:rgba(8,9,11,.95); position:relative; z-index:2; }
+  .unreal-main { display:block; padding:42px 0 28px; }
+  .unreal-stage { position:relative; overflow:hidden; padding:clamp(24px,5vw,64px); border:1px solid #40302b; border-radius:18px; background:radial-gradient(circle at 12% 32%,rgba(180,89,37,.20),transparent 27%),linear-gradient(112deg,#15100f 0%,#090a0d 52%,#10151a 100%); box-shadow:0 30px 90px rgba(0,0,0,.65),inset 0 0 80px rgba(0,0,0,.35); }
+  .unreal-stage::before { content:""; position:absolute; right:8%; top:-12%; width:15%; height:58%; border:1px solid rgba(123,164,183,.17); background:linear-gradient(140deg,rgba(56,110,140,.13),transparent 70%); transform:skew(-3deg); pointer-events:none; }
+  .unreal-stage > * { position:relative; z-index:1; }
+  .eyebrow { color:#d5a278; font:700 11px/1.3 ui-monospace,Consolas,monospace; letter-spacing:.22em; margin-bottom:17px; }
+  .unreal-stage h1 { font:400 clamp(42px,7vw,88px)/.98 Georgia,serif; letter-spacing:-.045em; max-width:10ch; margin-bottom:16px; text-shadow:0 8px 35px #000; }
+  .unreal-lead { max-width:51ch; color:#c7b9ad; font:17px/1.55 Georgia,serif; margin-bottom:28px; }
+  .emotion-gallery { overflow:hidden; border:1px solid #3b3230; border-radius:10px; background:#030405; box-shadow:0 15px 38px rgba(0,0,0,.64); }
+  .emotion-gallery img { display:block; width:100%; height:auto; }
+  .emotion-labels { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); color:#d6baa7; text-align:center; text-transform:uppercase; font:700 10px/1.3 ui-monospace,Consolas,monospace; letter-spacing:.08em; margin:10px 0 0; }
+  .capture-note { color:#948e8a; font-size:12px; margin:20px 0 17px; }
+  .unreal-stage .btn.primary { background:#7c3c3a; border-color:#a75a4e; }
+  .unreal-stage .btn.primary:hover { background:#a25149; }
+  .obs-prototype { margin:12px auto 42px; padding:0 20px; }
+  .obs-prototype summary { padding:17px 20px; border:1px solid #3a302e; border-radius:10px; background:#111216; color:#d9c3b4; cursor:pointer; font:600 13px/1.4 ui-monospace,Consolas,monospace; }
+  .obs-prototype[open] summary { border-radius:10px 10px 0 0; }
+  .obs-prototype main { padding:22px 0; }
+  @media(max-width:640px){ .unreal-main{padding:20px 0 14px;} .unreal-stage{padding:24px 14px;} .emotion-gallery{overflow-x:auto;} .emotion-gallery img{width:720px;max-width:none;} .emotion-labels{width:720px;} }
 </style>
 </head>
 <body>
 <header>
   <div class="wrap hdr-in">
-    <a class="brand" href="#top">Cursed Phone Director v3 · Live 3D</a>
+    <a class="brand" href="#top">Mandy at 3:45 AM</a>
     <nav class="hdr-links" aria-label="Links">
-      <a href="overlay.html">Video Mode</a>
+      <a href="#obs-prototype-section">OBS Prototype</a>
       <a href="https://github.com/Predasus/cursed-phone-director">GitHub</a>
     </nav>
   </div>
 </header>
 
-<main id="top">
+<main id="top" class="unreal-main">
+  <div class="wrap">
+    <section class="unreal-stage" aria-labelledby="mandy-title">
+      <p class="eyebrow">3:45 AM <span aria-hidden="true">·</span> LIVE UNREAL PORTRAIT</p>
+      <h1 id="mandy-title">Stay on the line.</h1>
+      <p class="unreal-lead">Mandy is alone in a room that barely gives her enough light. Her face changes before the camera cuts away.</p>
+      <div class="emotion-gallery" aria-label="Mandy's live performance emotions">
+        <img src="assets/mandy_emotion_strip.gif" width="960" height="284" alt="Six moving portraits in one line: Mandy guarded, talking, uneasy, staring, agitated, and crying">
+      </div>
+      <div class="emotion-labels" aria-hidden="true"><span>Guarded</span><span>Talking</span><span>Uneasy</span><span>Stare</span><span>Agitated</span><span>Crying</span></div>
+      <p class="capture-note">Captured from Mandy's main 9:16 Unreal performance feed · Silent editor footage · December 30, 2026</p>
+      <div class="cta-row"><a class="btn primary" href="https://github.com/Predasus/cursed-phone-director">Explore the project</a><a class="btn" href="#obs-prototype-section">OBS Python prototype ↓</a></div>
+    </section>
+  </div>
+</main>
+<details class="obs-prototype wrap" id="obs-prototype-section">
+  <summary>Explore the separate OBS Python prototype and interactive controls</summary>
+  <main id="obs-prototype">
   <div class="wrap hero">
     <section>
       <h1>Live 3D character.<br>Clean Twitch chat first.</h1>
@@ -338,18 +377,9 @@
     </section>
   </div>
 </main>
+</details>
 
-<section class="wrap" aria-labelledby="unreal-demo-title" style="padding: 34px 20px 42px; border-top: 1px solid #222636;">
-  <h2 id="unreal-demo-title" style="font-size: 24px; margin-bottom: 8px;">Mandy at 3:45 AM</h2>
-  <p style="color: #949cb3; max-width: 70ch; margin-bottom: 18px;">A moving collage from the live Unreal 9:16 portrait feed: one lamp, a dark room, and Mandy staying close to the camera. Silent editor captures from December 30, 2026. The interactive OBS preview above remains a separate component.</p>
-  <img src="assets/unreal_vibe_collage.gif" width="450" height="534" alt="Six moving views of Mandy, the dim room, and the practical lamp" loading="lazy" style="display:block; width:min(100%,450px); height:auto; border:1px solid #303750; border-radius:12px; background:#050507;">
-  <div style="display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; max-width:450px; margin-top:10px;">
-    <img src="assets/unreal_vibe_lamp.gif" alt="Warm lamp in dark room" loading="lazy" style="width:100%; height:auto; border-radius:7px;">
-    <img src="assets/unreal_vibe_approach.gif" alt="Mandy approaches the camera" loading="lazy" style="width:100%; height:auto; border-radius:7px;">
-    <img src="assets/unreal_vibe_tears.gif" alt="Mandy in the phone portrait" loading="lazy" style="width:100%; height:auto; border-radius:7px;">
-  </div>
-  <p style="margin-top:14px;"><a href="clips/unreal_mandy_table_cam_2026-12-30.mp4" style="color:#d4a4a5;">Watch the full 11-second Table Cam take</a> · <a href="https://github.com/Predasus/cursed-phone-director" style="color:#d4a4a5;">View the scene gallery on GitHub</a></p>
-</section>
+
 
 <footer>
   <div class="wrap ftr-in">
