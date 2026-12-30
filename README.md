@@ -1,6 +1,27 @@
-# Cursed Phone Director (`v3.0` — Live Horror FX Suite)
+# Cursed Phone Director
 
-**One loadable OBS Python script. Point it at any folder of videos while OBS is running.**
+### 3:45 AM · Mandy is not alone
+
+A dark portrait performance from the live Unreal Editor scene. Mandy faces the phone; the apparition comes into view behind her. This is what the current 9:16 render target showed on December 30, 2026.
+
+[**Watch the current Unreal capture**](docs/clips/unreal_mandy_apparition_live_2026-12-30.mp4) · [OBS Python addon and setup](#obs-python-addon) · [Interactive OBS preview](https://predasus.github.io/cursed-phone-director/)
+
+| Moving portrait — click to play the full clip | Apparition close-up | Ocean window / selfie framing |
+| :---: | :---: | :---: |
+| [![Mandy approaches the phone while a dark-haired apparition stands behind her](docs/assets/unreal_mandy_apparition_live_preview.gif)](docs/clips/unreal_mandy_apparition_live_2026-12-30.mp4) | ![Mandy's black tears and the apparition visible behind her in the current Unreal scene](docs/assets/unreal_mandy_apparition_live_still.jpg) | ![Mandy in the dim room with the moonlit ocean window behind her](docs/assets/unreal_mandy_ocean_window_live_still.jpg) |
+
+**Captured in the open Unreal level:** `/Game/Maps/L_MandyDoorway_345AM`, through `RT_MandySpout_9x16`. The linked web cut is 10 seconds, 360 × 640, silent, and encoded at 7 FPS from live editor frames. It is a visual preview, not a frame-rate benchmark.
+
+The ghost silhouette, Sable face and groom are visible in this capture. The gaunt MetaHuman body and reliable eye-covering black hair are still in progress. The authored scene director and portrait output are editor-driven; a packaged Unreal-to-OBS feed is not yet verified.
+
+---
+
+## OBS Python addon
+
+This repository also contains the standalone OBS Python director and its video overlay. The [interactive website](https://predasus.github.io/cursed-phone-director/) previews that OBS component. The Unreal footage above comes from the separate live UE project; the two are not yet a verified packaged pipeline.
+
+<details>
+<summary>OBS v3 feature inventory</summary>
 
 - **Website & Interactive Preview:** [https://predasus.github.io/cursed-phone-director/](https://predasus.github.io/cursed-phone-director/)
 - **Zero Dependencies · Zero OBS Restart · Zero DLLs:** Runs natively inside OBS Studio's embedded Python 3.11 (`Tools → Scripts`).
@@ -31,12 +52,7 @@
 
 - **Bundled 10-Clip Starter Pack + True Normal/Depth Sidecars:** All 10 bundled clips (`clips/`) shipped with RGB Normal+Depth sidecars (`clips/.depth/*_geo.mp4`) generated via [`fringe_relight_lab.py`](fringe_relight_lab.py).
 
-## Fresh Unreal portrait footage
-
-[Watch the December 30, 2026 Mandy Table Cam capture](docs/clips/unreal_mandy_table_cam_2026-12-30.mp4) (11 seconds, 360 × 640 web cut, silent). It was recorded from the separate Unreal project's 9:16 render target during one authored scene and is displayed on the [GitHub Pages demo](https://predasus.github.io/cursed-phone-director/). It is an Unreal scene preview, not proof that the OBS script drives the Unreal level or that the scene is running from a packaged executable.
-
-The Unreal apparition still uses a mannequin body with Sable face and groom; the requested gaunt MetaHuman body and hair over the eyes are pending. Automatic director beat advancement and packaged OBS output are also pending verification.
-
+</details>
 
 ---
 
